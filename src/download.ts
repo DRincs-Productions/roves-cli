@@ -4,14 +4,21 @@
  * assembly copies its entries as they are, so Unix modes and symlinks survive on every host.
  */
 import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import envPaths from "env-paths";
-import { assetUrl, PINNED_SHELL_VERSION, RELEASE_DOWNLOAD_BASE } from "./constants";
+import {
+    assetUrl,
+    PINNED_SHELL_VERSION,
+    RELEASE_DOWNLOAD_BASE,
+    RELEASES_API,
+    SHELL_RANGE,
+    validateShellVersion,
+} from "./constants";
 import { RovesError } from "./errors";
 import { ZipReader } from "./zip";
 
@@ -102,6 +109,100 @@ async function exists(path: string): Promise<boolean> {
     return (await stat(path).catch(() => null)) !== null;
 }
 
+export interface ResolveShellVersionOptions {
+    cacheDir?: string;
+    /** GitHub API URL of the release list (tests, mirrors). */
+    apiUrl?: string;
+    /** How long a resolved range is reused before asking GitHub again (default 1 hour). */
+    maxAgeMs?: number;
+    /** Reads a JSON document (tests). */
+    fetchJson?: (url: string, headers: Record<string, string>) => Promise<unknown>;
+    env?: NodeJS.ProcessEnv;
+    log?: (message: string) => void;
+}
+
+/** Newest `vMAJOR.MINOR.N` tag in `tags`, or undefined. */
+function newestPatch(tags: string[], major: string, minor: string): string | undefined {
+    let best: [number, string] | undefined;
+    for (const tag of tags) {
+        const match = /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag);
+        if (!match || match[1] !== major || match[2] !== minor) continue;
+        const patch = Number(match[3]);
+        if (!best || patch > best[0]) best = [patch, tag];
+    }
+    return best?.[1];
+}
+
+/**
+ * An exact engine release tag for `spec`: a tag is returned as it is; a patch range such as
+ * `v0.9.x` becomes the newest published, non-prerelease `v0.9.N` (GitHub API; `GITHUB_TOKEN` or
+ * `GH_TOKEN` is used when set, to avoid the anonymous rate limit). The answer is cached for
+ * `maxAgeMs`; when GitHub cannot be reached, the last answer or the newest player already in
+ * the cache is used.
+ */
+export async function resolveShellVersion(
+    spec: string,
+    options: ResolveShellVersionOptions = {},
+): Promise<string> {
+    const version = validateShellVersion(spec);
+    const range = SHELL_RANGE.exec(version);
+    if (!range) return version;
+    const [, major, minor] = range as unknown as [string, string, string];
+    const cacheDir = options.cacheDir ?? defaultCacheDir();
+    const memo = join(cacheDir, "shells", `resolved-${version}.json`);
+    const maxAge = options.maxAgeMs ?? 3_600_000;
+    const log = options.log ?? (() => {});
+    const remembered = await readFile(memo, "utf8")
+        .then((text) => JSON.parse(text) as { version?: string; at?: number })
+        .catch(() => undefined);
+    if (remembered?.version && Date.now() - (remembered.at ?? 0) < maxAge) {
+        return remembered.version;
+    }
+    const env = options.env ?? process.env;
+    const token = env.GITHUB_TOKEN || env.GH_TOKEN;
+    const headers: Record<string, string> = {
+        accept: "application/vnd.github+json",
+        "user-agent": "roves-cli",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+    };
+    const fetchJson =
+        options.fetchJson ??
+        (async (url: string, h: Record<string, string>) => {
+            const response = await fetch(url, { headers: h });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        });
+    try {
+        const releases = (await fetchJson(options.apiUrl ?? RELEASES_API, headers)) as {
+            tag_name?: string;
+            draft?: boolean;
+            prerelease?: boolean;
+        }[];
+        const tags = releases
+            .filter((r) => !r.draft && !r.prerelease && typeof r.tag_name === "string")
+            .map((r) => r.tag_name as string);
+        const found = newestPatch(tags, major, minor);
+        if (!found) throw new RovesError(`no published Roves release matches ${version}`);
+        await mkdir(dirname(memo), { recursive: true });
+        await writeFile(memo, JSON.stringify({ version: found, at: Date.now() }));
+        log(`${version} -> ${found}`);
+        return found;
+    } catch (error) {
+        if (error instanceof RovesError) throw error;
+        const cached = await readdir(join(cacheDir, "shells")).catch(() => [] as string[]);
+        const fallback = remembered?.version ?? newestPatch(cached, major, minor);
+        if (fallback) {
+            log(
+                `cannot list the Roves releases (${(error as Error).message}): using ${fallback} for ${version}`,
+            );
+            return fallback;
+        }
+        throw new RovesError(
+            `cannot resolve ${version}: the Roves release list is unreachable (${(error as Error).message}) and no matching player is cached; pass an exact --shell-version such as ${version.replace(/x$/, "0")}`,
+        );
+    }
+}
+
 /**
  * Returns a local copy of release asset `asset`: the cached one when complete, else a fresh
  * download (retried on network errors, never on HTTP 404). A download is accepted only once its
@@ -111,7 +212,10 @@ export async function ensureShellAsset(
     asset: string,
     options: EnsureShellAssetOptions = {},
 ): Promise<ShellAsset> {
-    const version = options.version ?? PINNED_SHELL_VERSION;
+    const version = await resolveShellVersion(options.version ?? PINNED_SHELL_VERSION, {
+        cacheDir: options.cacheDir,
+        log: options.log,
+    });
     const url = assetUrl(asset, version, options.baseUrl ?? RELEASE_DOWNLOAD_BASE);
     const log = options.log ?? (() => {});
     const noop = async () => {};

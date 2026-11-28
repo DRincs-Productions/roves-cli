@@ -1,9 +1,9 @@
-import { readFile, stat } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ensureShellAsset, shellCachePath } from "../src/download";
+import { ensureShellAsset, resolveShellVersion, shellCachePath } from "../src/download";
 import { linuxBase, tempDir } from "./helpers";
 
 let server: Server | undefined;
@@ -101,5 +101,55 @@ describe("ensureShellAsset", () => {
         await asset.cleanup();
         expect(await stat(asset.path).catch(() => null)).toBeNull();
         expect(await stat(join(tmp, "cache")).catch(() => null)).toBeNull();
+    });
+});
+
+describe("shell version ranges", () => {
+    const releases = [
+        { tag_name: "v0.9.0" },
+        { tag_name: "v0.9.2" },
+        { tag_name: "v0.9.3", prerelease: true },
+        { tag_name: "v0.10.0" },
+        { tag_name: "v0.9.1" },
+    ];
+
+    it("resolves v0.9.x to the newest published patch, with the token, and caches it", async () => {
+        const cacheDir = await tempDir();
+        const seen: Record<string, string>[] = [];
+        const fetchJson = async (_url: string, headers: Record<string, string>) => {
+            seen.push(headers);
+            return releases;
+        };
+        const env = { GITHUB_TOKEN: "t" };
+        expect(await resolveShellVersion("v0.9.x", { cacheDir, fetchJson, env })).toBe("v0.9.2");
+        expect(seen[0]?.authorization).toBe("Bearer t");
+        // Cached: no second request.
+        expect(await resolveShellVersion("v0.9.x", { cacheDir, fetchJson, env })).toBe("v0.9.2");
+        expect(seen).toHaveLength(1);
+        // An exact tag is never looked up.
+        expect(await resolveShellVersion("v0.9.1", { cacheDir, fetchJson })).toBe("v0.9.1");
+        await expect(resolveShellVersion("v0.8.x", { cacheDir, fetchJson })).rejects.toThrow(
+            /no published Roves release matches v0.8.x/,
+        );
+        await expect(resolveShellVersion("0.9", { cacheDir, fetchJson })).rejects.toThrow(
+            /invalid shell version/,
+        );
+    });
+
+    it("falls back to the last answer or a cached player when GitHub is unreachable", async () => {
+        const cacheDir = await tempDir();
+        const down = async () => {
+            throw new Error("offline");
+        };
+        await expect(resolveShellVersion("v0.9.x", { cacheDir, fetchJson: down })).rejects.toThrow(
+            /unreachable/,
+        );
+        await mkdir(join(cacheDir, "shells", "v0.9.1"), { recursive: true });
+        await mkdir(join(cacheDir, "shells", "v0.9.0"), { recursive: true });
+        expect(await resolveShellVersion("v0.9.x", { cacheDir, fetchJson: down })).toBe("v0.9.1");
+        await resolveShellVersion("v0.9.x", { cacheDir, fetchJson: async () => releases });
+        expect(
+            await resolveShellVersion("v0.9.x", { cacheDir, fetchJson: down, maxAgeMs: 0 }),
+        ).toBe("v0.9.2");
     });
 });

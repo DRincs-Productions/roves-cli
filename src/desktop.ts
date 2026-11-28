@@ -28,7 +28,7 @@ import {
     shellReadsPackedContent,
     validateCompressionLevel,
 } from "./content";
-import { type DownloadProgress, ensureShellAsset } from "./download";
+import { type DownloadProgress, ensureShellAsset, resolveShellVersion } from "./download";
 import { RovesError } from "./errors";
 import { resolveProjectIcon } from "./icon";
 import {
@@ -156,7 +156,13 @@ export async function validateDesktopOptions(options: BundleDesktopOptions): Pro
 }> {
     const platforms = options.platforms?.length ? options.platforms : [hostPlatform()];
     const name = validateName(options.name ?? DEFAULT_NAME);
-    const shellVersion = validateShellVersion(options.shellVersion ?? PINNED_SHELL_VERSION);
+    // A local --shell-zip needs no network; a range such as v0.9.x becomes the newest release.
+    const shellVersion = options.shellZip
+        ? validateShellVersion(options.shellVersion ?? PINNED_SHELL_VERSION)
+        : await resolveShellVersion(options.shellVersion ?? PINNED_SHELL_VERSION, {
+              cacheDir: options.cacheDir,
+              log: options.log,
+          });
     if (options.steam && options.enableMcp) {
         throw new RovesError(
             "--enable-mcp and --steam can't be combined: no Steam package with the MCP bridge is published",

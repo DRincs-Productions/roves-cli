@@ -94,7 +94,7 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
     program
         .name("roves")
         .description(
-            `Package a built web game as a native Roves app.\n\nDesktop (Windows, macOS, Linux): the prebuilt CEF player of engine release ${PINNED_SHELL_VERSION} (pinned; --shell-version overrides it), from any host OS.\nAndroid/iOS: the engine's WebView tooling at ${MOBILE_ENGINE_VERSION} (needs the platform toolchains).`,
+            `Package a built web game as a native Roves app.\n\nDesktop (Windows, macOS, Linux): the prebuilt CEF player of the newest engine release in ${PINNED_SHELL_VERSION} (pinned range; --shell-version takes a tag or a range), from any host OS.\nAndroid/iOS: the engine's WebView tooling at ${MOBILE_ENGINE_VERSION} (needs the platform toolchains).`,
         )
         .version(cliVersion, "-v, --version", "print the roves-cli version")
         .showHelpAfterError()

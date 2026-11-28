@@ -54,6 +54,7 @@ export {
     defaultCacheDir,
     type EnsureShellAssetOptions,
     ensureShellAsset,
+    resolveShellVersion,
     type ShellAsset,
     shellCachePath,
 } from "./download";

@@ -42,8 +42,11 @@ describe("asset naming and validation", () => {
     });
 
     it("pins the shell version in src/shell-version.txt", () => {
-        expect(PINNED_SHELL_VERSION).toMatch(/^v\d+\.\d+\.\d+$/);
+        // A patch range: the newest published v0.9.N.
+        expect(PINNED_SHELL_VERSION).toMatch(/^v\d+\.\d+\.x$/);
         expect(validateShellVersion(" v0.9.0 ")).toBe("v0.9.0");
+        expect(validateShellVersion("v0.9.x")).toBe("v0.9.x");
+        expect(() => validateShellVersion("v0.x")).toThrow(/invalid shell version/);
         expect(validateShellVersion("v1.0.0-rc.1")).toBe("v1.0.0-rc.1");
         expect(() => validateShellVersion("0.9.0")).toThrow(/invalid shell version/);
     });

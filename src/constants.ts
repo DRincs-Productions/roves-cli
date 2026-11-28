@@ -17,6 +17,9 @@ export const MOBILE_ENGINE_VERSION = "v0.7.15";
 
 export const ENGINE_REPOSITORY = "https://github.com/DRincs-Productions/roves";
 export const RELEASE_DOWNLOAD_BASE = `${ENGINE_REPOSITORY}/releases/download`;
+/** GitHub API list of the engine releases (resolves `v0.9.x`). */
+export const RELEASES_API =
+    "https://api.github.com/repos/DRincs-Productions/roves/releases?per_page=100";
 
 export const DESKTOP_PLATFORMS = ["windows", "macos", "linux"] as const;
 export type DesktopPlatform = (typeof DESKTOP_PLATFORMS)[number];
@@ -86,11 +89,19 @@ export function assetUrl(
     return `${baseUrl.replace(/\/+$/, "")}/${version}/${asset}`;
 }
 
-/** Engine release tags look like `v0.9.0` (optionally with a pre-release suffix). */
+/** A patch range of engine releases: `v0.9.x` means the newest published `v0.9.N`. */
+export const SHELL_RANGE = /^v(\d+)\.(\d+)\.x$/;
+
+/**
+ * Engine release tags look like `v0.9.0` (optionally with a pre-release suffix); `v0.9.x` asks
+ * for the newest published patch release of `v0.9` (resolved by `resolveShellVersion`).
+ */
 export function validateShellVersion(version: string): string {
     const trimmed = version.trim();
-    if (!/^v\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(trimmed)) {
-        throw new RovesError(`invalid shell version "${version}" (expected a tag such as v0.9.0)`);
+    if (!/^v\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(trimmed) && !SHELL_RANGE.test(trimmed)) {
+        throw new RovesError(
+            `invalid shell version "${version}" (expected a tag such as v0.9.0, or a patch range such as v0.9.x)`,
+        );
     }
     return trimmed;
 }

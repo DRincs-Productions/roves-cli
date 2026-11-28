@@ -171,9 +171,12 @@ asset.
 
 ### Shell version pin
 
-`src/shell-version.txt` pins the desktop player release (currently **v0.9.0**); every CLI
-release uses that pin unless `--shell-version` overrides it. Android/iOS use the engine at
-`v0.7.15`.
+`src/shell-version.txt` pins the desktop player to a patch range (currently **v0.9.x**): every
+run uses the newest published `v0.9.N` release, so player fixes reach games without a new CLI
+release. The range is resolved through the GitHub release list (with `GITHUB_TOKEN`/`GH_TOKEN`
+when set, cached for an hour; offline, the newest cached player of the range).
+`--shell-version` overrides it with an exact tag (`v0.9.2`) or another range. Android/iOS use
+the engine at `v0.7.15`.
 
 The full reference, with every option and the common errors, is the agent skill in
 [`skills/core/SKILL.md`](https://github.com/DRincs-Productions/roves/blob/main/skills/core/SKILL.md)
@@ -246,8 +249,9 @@ Bump `version` in `package.json`, commit, then push a tag `v<version>` (e.g. `v0
 repository secret), creates a GitHub Release and attaches the standalone executables for
 Windows (x64), macOS (arm64) and Linux (x64).
 
-When the engine publishes a new desktop player release, bump `src/shell-version.txt` and release
-the CLI.
+A new engine patch release (`v0.9.N`) needs nothing here: the `v0.9.x` range picks it up. Bump
+`src/shell-version.txt` (and release the CLI) only for a new minor or major player
+(`v0.10.x`), whose package layout or rules may differ.
 
 ## License
 
