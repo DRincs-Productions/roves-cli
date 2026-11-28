@@ -156,13 +156,7 @@ export async function validateDesktopOptions(options: BundleDesktopOptions): Pro
 }> {
     const platforms = options.platforms?.length ? options.platforms : [hostPlatform()];
     const name = validateName(options.name ?? DEFAULT_NAME);
-    // A local --shell-zip needs no network; a range such as v0.9.x becomes the newest release.
-    const shellVersion = options.shellZip
-        ? validateShellVersion(options.shellVersion ?? PINNED_SHELL_VERSION)
-        : await resolveShellVersion(options.shellVersion ?? PINNED_SHELL_VERSION, {
-              cacheDir: options.cacheDir,
-              log: options.log,
-          });
+    const versionSpec = validateShellVersion(options.shellVersion ?? PINNED_SHELL_VERSION);
     if (options.steam && options.enableMcp) {
         throw new RovesError(
             "--enable-mcp and --steam can't be combined: no Steam package with the MCP bridge is published",
@@ -200,6 +194,11 @@ export async function validateDesktopOptions(options: BundleDesktopOptions): Pro
         );
     }
     // A local --shell-zip is trusted to be a current player; a downloaded one must be recent.
+    // Only after every local check: a local --shell-zip needs no network, and a range such as
+    // v0.9.x becomes the newest published release.
+    const shellVersion = options.shellZip
+        ? versionSpec
+        : await resolveShellVersion(versionSpec, { cacheDir: options.cacheDir, log: options.log });
     const readsArchives = Boolean(options.shellZip) || shellReadsPackedContent(shellVersion);
     const warnings: string[] = [];
     let contentLayout: ContentLayout = options.contentLayout ?? "archive";

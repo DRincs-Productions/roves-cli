@@ -83,6 +83,7 @@ describe("roves mod create", () => {
         });
         expect(pkg.roves.kind).toBeUndefined();
         const tsup = await readFile(join(result.dir, "tsup.config.ts"), "utf8");
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: the generated config contains this template literal
         expect(tsup).toContain("/__mods/_shared/${lib}.js");
         expect(await readFile(join(result.dir, "src/index.ts"), "utf8")).toContain(
             'import * as shared from "pixi.js"',
@@ -92,6 +93,7 @@ describe("roves mod create", () => {
         expect(readme).not.toMatch(/\{\{\w+\}\}/);
         // GitHub expressions survive the placeholders.
         expect(await readFile(join(result.dir, ".github/workflows/release.yml"), "utf8")).toContain(
+            // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not JavaScript
             "${{ github.ref_name }}",
         );
         expect((await stat(join(result.dir, "cover.png"))).size).toBeGreaterThan(100);

@@ -20,7 +20,7 @@ import { bundleDesktop, DEFAULT_NAME } from "./desktop";
 import { type DownloadProgress, defaultCacheDir, ensureShellAsset } from "./download";
 import { RovesError } from "./errors";
 import { ANDROID_ORIENTATIONS, buildAndroid, buildIos } from "./mobile";
-import { createMod } from "./create";
+import { type CreateModOptions, createMod } from "./create";
 import { askCreateOptions } from "./create-prompts";
 import { checkMod, devMod, initMod, packMod } from "./mods";
 
@@ -510,7 +510,7 @@ function addModCommands(
                 install: options.install,
                 git: options.git,
             };
-            let create;
+            let create: CreateModOptions;
             if (options.yes || !deps.isInteractive()) {
                 for (const [flag, value] of [
                     ["--kind", given.kind],
