@@ -56,6 +56,7 @@ describe("roves mod create", () => {
             expect.arrayContaining([
                 ".github/workflows/release.yml",
                 ".gitignore",
+                ".npmrc",
                 "AGENTS.md",
                 "README.md",
                 "biome.json",
@@ -69,6 +70,8 @@ describe("roves mod create", () => {
                 "vitest.config.ts",
             ]),
         );
+        // npm 10 crashes on vitest 4.1's optional peers without it (npm/cli#8261).
+        expect(await readFile(join(result.dir, ".npmrc"), "utf8")).toBe("legacy-peer-deps=true\n");
         const pkg = JSON.parse(await readFile(join(result.dir, "package.json"), "utf8"));
         expect(pkg).toMatchObject({
             name: "@me/new-ending",
@@ -77,7 +80,12 @@ describe("roves mod create", () => {
             author: "Me",
             main: "dist/index.js",
             peerDependencies: { "pixi.js": "^8.19.0", "@drincs/pixi-vn": "^1.3.4" },
-            devDependencies: { "pixi.js": "8.19.0", "@drincs/pixi-vn": "1.3.4", tsup: "^9.0.0" },
+            devDependencies: {
+                "pixi.js": "8.19.0",
+                "@drincs/pixi-vn": "1.3.4",
+                tsup: "^9.0.0",
+                vite: "^8.0.0",
+            },
             roves: { game: { name: "mygame", version: "^1.5.2" } },
             scripts: { start: "roves mod dev --game ../out/roves-game", build: "tsup" },
         });

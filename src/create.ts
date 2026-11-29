@@ -33,14 +33,25 @@ import vscodeSettingsTemplate from "./templates/mod/vscode-settings.json.tmpl";
 
 /** Versions the generated project starts from (the add-on side of the Roves tooling). */
 export const CREATE_VERSIONS = {
-    "@drincs/roves-api": "^0.11.0",
+    "@drincs/roves-api": "^0.12.0",
     "@drincs/roves-cli": "^0.6.0",
     "@biomejs/biome": "^2.5.14",
     jsdom: "^27.4.0",
     tsup: "^9.0.0",
     typescript: "^6.0.3",
+    // vitest's required peer, installed explicitly: the generated .npmrc turns off automatic
+    // peer installs (see NPMRC).
+    vite: "^8.0.0",
     vitest: "^4.1.5",
 };
+
+/**
+ * `legacy-peer-deps`: npm 10 (Node 22 LTS, up to 10.9.11) crashes while resolving vitest
+ * 4.1's optional peers ("Cannot read properties of null (reading 'edgesOut')" in arborist
+ * `#loadPeerSet`, https://github.com/npm/cli/issues/8261). Without automatic peer installs
+ * both npm 10 and npm 11 install the project; the peers it needs are devDependencies.
+ */
+export const NPMRC = "legacy-peer-deps=true\n";
 
 /** What the game offers to a new add-on. */
 export interface GameForAddon {
@@ -297,6 +308,7 @@ export async function createMod(options: CreateModOptions): Promise<CreateModRes
         "tests/start.test.ts": testTemplate,
         "overrides/.gitkeep": "",
         ".gitignore": gitignoreTemplate,
+        ".npmrc": NPMRC,
         ".vscode/settings.json": vscodeSettingsTemplate,
         ".vscode/extensions.json": vscodeExtensionsTemplate,
         "README.md": render(readmeTemplate, values),
