@@ -275,7 +275,9 @@ function exportedNames(code: string): string[] {
  * with `preserveEntrySignatures: "strict"` so the chunk exports the library's public API. For
  * every `dependencies` entry of the game's `package.json` this finds that chunk in the build.
  * A chunk made with `manualChunks` only exports a few minified internal names: it is refused
- * with a warning, as is a missing chunk of a library that must run as a single instance.
+ * with a warning, as is a missing chunk of a library that must run as a single instance. A scoped
+ * package whose name without the scope is another dependency (`@base-ui/react` next to `react`)
+ * is skipped: the chunk with that name belongs to the unscoped one.
  */
 export async function detectSharedLibraries(
     projectDir: string,
@@ -283,11 +285,13 @@ export async function detectSharedLibraries(
 ): Promise<{ shared: Record<string, SharedLibrary>; warnings: string[] }> {
     const json = await readJson(join(projectDir, ADDON_MANIFEST));
     const dependencies = Object.keys(stringMap(json.dependencies));
+    const unscoped = new Set(dependencies.filter((lib) => !lib.startsWith("@")));
     const files = (await walkDirectory(contentDir)).filter((rel) => rel.endsWith(".js"));
     const shared: Record<string, SharedLibrary> = {};
     const warnings: string[] = [];
     for (const lib of dependencies) {
         const chunk = sharedChunkName(lib);
+        if (lib.startsWith("@") && unscoped.has(chunk)) continue;
         const escaped = chunk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const pattern = new RegExp(`^${escaped}(-[A-Za-z0-9_-]{8})?\\.js$`);
         const candidates = files.filter((rel) => pattern.test(rel.split("/").pop() ?? ""));
@@ -312,15 +316,31 @@ export async function detectSharedLibraries(
             );
             continue;
         }
-        const installed = await readJson(
-            join(projectDir, "node_modules", lib, ADDON_MANIFEST),
-        ).catch(() => undefined);
-        if (typeof installed?.version !== "string" || !semver.valid(installed.version)) {
-            throw new RovesError(`${lib} is not installed in ${projectDir} (run npm install)`);
+        const version = await installedVersion(projectDir, lib);
+        if (!version) {
+            throw new RovesError(
+                `${lib}: no installed version in ${projectDir} (run npm install, or keep its package-lock.json)`,
+            );
         }
-        shared[lib] = { version: installed.version, file, default: names.includes("default") };
+        shared[lib] = { version, file, default: names.includes("default") };
     }
     return { shared, warnings };
+}
+
+/**
+ * The installed version of `lib`: `node_modules/<lib>/package.json`, or the project's
+ * `package-lock.json` when there is no `node_modules` (a game packaged from a built `dist/` in
+ * another job).
+ */
+async function installedVersion(projectDir: string, lib: string): Promise<string | undefined> {
+    const valid = (v: unknown) => (typeof v === "string" && semver.valid(v) ? v : undefined);
+    const installed = await readJson(join(projectDir, "node_modules", lib, ADDON_MANIFEST)).catch(
+        () => undefined,
+    );
+    if (valid(installed?.version)) return valid(installed?.version);
+    const lock = await readJson(join(projectDir, "package-lock.json")).catch(() => undefined);
+    const packages = lock?.packages as Record<string, { version?: unknown }> | undefined;
+    return valid(packages?.[`node_modules/${lib}`]?.version);
 }
 
 /** `v0.9.2` >= `v0.9.2`; pre-release suffixes are ignored. */

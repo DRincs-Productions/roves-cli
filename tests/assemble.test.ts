@@ -132,6 +132,36 @@ describe("Windows", () => {
         again.close();
     });
 
+    it("takes a base with licenses/ and no PROVENANCE.txt (v0.9.3 and later)", async () => {
+        const tmp = await tempDir();
+        const content = await dist(join(tmp, "dist"));
+        const files = windowsFiles({ mcp: true });
+        for (const name of [...files.keys()]) {
+            if (name === "PROVENANCE.txt" || name.startsWith("provenance/")) files.delete(name);
+        }
+        put(files, "licenses/README.txt", "Roves player");
+        put(files, "licenses/rust-dependencies.txt", "cef v154 (Apache-2.0 OR MIT)");
+        withChecksums(files);
+        const baseZip = await writeZip(join(tmp, "windows.zip"), "roves", files);
+        const base = await open(baseZip, "windows");
+        expect(base.mcpCapable).toBe(true);
+        base.close();
+        const zip = await build(
+            baseZip,
+            "windows",
+            options(content, join(tmp, "work")),
+            join(tmp, "out.zip"),
+        );
+        const names = fileNames(zip);
+        expect(names).toContain("my game/licenses/README.txt");
+        expect(names).toContain("my game/licenses/rust-dependencies.txt");
+        expect(names.some((n) => /PROVENANCE|provenance\//.test(n))).toBe(false);
+        expect(names.some((n) => n.startsWith("my game/mcp/"))).toBe(false);
+        const again = await open(join(tmp, "out.zip"), "windows");
+        expect(again.checksums?.get("licenses/README.txt")).toBeDefined();
+        again.close();
+    });
+
     it("drops an older base's sample game, its provenance, its icon.png and the MCP files", async () => {
         const tmp = await tempDir();
         const content = await dist(join(tmp, "dist"));

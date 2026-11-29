@@ -104,8 +104,10 @@ add-ons), `steamAppId` (DLC). The cover is `cover.png`/`cover.jpg`/`cover.webp`;
 #### Packed game content
 
 By default `game/` holds `roves-content.json`, `code.pack` (every code file: JS chunks, CSS,
-HTML, JSON, WASM, source maps) and `data-<top folder>[-N].pack` archives (all other files,
-grouped by their top-level folder, `data-root` for root files, split at `--max-archive-size`).
+HTML, JSON, WASM, source maps) and one archive per folder for all other files, named after its
+first two levels (`assets/images/bg/a.png` goes to `assets-images.pack`, `sounds/a.ogg` to
+`sounds.pack`, root files to `root.pack`; a folder that takes a used name, such as `root` or
+`code`, gets `~2`), split at `--max-archive-size` (`assets-images-2.pack`, ...).
 They are ZIP archives the player memory-maps and serves straight from memory, reading ahead the
 next files of the same folder; stored (level 0) is the fastest in game, a level 1-9 makes the
 download smaller and costs CPU the first time each file is read (compressed code is inflated
@@ -115,7 +117,13 @@ default falls back to loose files (a warning says so); `--content-layout archive
 Symlinks inside the game folder can only be shipped with `--content-layout files`.
 
 Windows packages are verified against the player's `SHA256SUMS.txt` and get a regenerated one
-plus a "game replaced" note in `PROVENANCE.txt`; `play.exe`'s icon is patched in pure JS.
+(players up to v0.9.2 also get a "game replaced" note in `PROVENANCE.txt`); `play.exe`'s icon is
+patched in pure JS. The player's `licenses/` folder (macOS: `Contents/Resources/licenses/`) is
+kept as it is: it must ship with the game.
+
+The libraries the game shares with mods (`game/roves-game.json` `shared`) take their version from
+`node_modules/<lib>/package.json` or, without `node_modules` (a `dist/` built in another job),
+from the project's `package-lock.json`.
 macOS `.app` bundles are not signed or notarized; on Linux hosts that restrict user namespaces
 run `sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox` after unzipping.
 

@@ -1,10 +1,11 @@
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bundleDesktop } from "../src/desktop";
 import {
     addonFileName,
     checkMod,
+    detectSharedLibraries,
     findPackagedGame,
     initMod,
     packMod,
@@ -244,6 +245,8 @@ describe("shared libraries", () => {
                     tone: "^15.0.0",
                     howler: "^2.2.0",
                     lodash: "^4.17.0",
+                    // Its chunk name would be "tone": the tone chunk is not its own.
+                    "@unpic/tone": "^1.0.0",
                 },
             }),
         );
@@ -273,6 +276,30 @@ describe("shared libraries", () => {
         return root;
     }
 
+    it("reads the shared versions from package-lock.json without node_modules", async () => {
+        const tmp = await tempDir();
+        const project = await sharingGame(join(tmp, "game"));
+        await rm(join(project, "node_modules"), { recursive: true });
+        await write(
+            project,
+            "package-lock.json",
+            JSON.stringify({
+                lockfileVersion: 3,
+                packages: {
+                    "node_modules/pixi.js": { version: "8.19.1" },
+                    "node_modules/@drincs/pixi-vn": { version: "1.3.5" },
+                },
+            }),
+        );
+        const { shared } = await detectSharedLibraries(project, join(project, "dist"));
+        expect(shared["pixi.js"]?.version).toBe("8.19.1");
+        expect(shared["@drincs/pixi-vn"]?.version).toBe("1.3.5");
+        await rm(join(project, "package-lock.json"));
+        await expect(detectSharedLibraries(project, join(project, "dist"))).rejects.toThrow(
+            /no installed version/,
+        );
+    });
+
     it("finds the entry chunks named after the libraries and writes them to the game identity", async () => {
         const tmp = await tempDir();
         const project = await sharingGame(join(tmp, "game"));
@@ -299,6 +326,7 @@ describe("shared libraries", () => {
         expect(warnings).toContain("howler is not shared with mods");
         // lodash can be bundled by mods: no warning.
         expect(warnings).not.toContain("lodash");
+        expect(warnings).not.toContain("@unpic/tone");
 
         // mod check uses the shared versions.
         const mod = await modFolder(join(tmp, "mod"), {

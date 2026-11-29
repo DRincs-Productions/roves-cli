@@ -44,7 +44,7 @@ async function entries(path: string) {
 }
 
 describe("packed content plan", () => {
-    it("puts all code in code.pack and groups assets by top-level folder, split by size", async () => {
+    it("puts all code in code.pack and groups assets by two folder levels, split by size", async () => {
         const root = await game(join(await tempDir(), "dist"));
         const plan = await planArchives(root, 2_000_000);
         expect(plan.map((a) => [a.name, a.files.map((f) => f.rel)])).toEqual([
@@ -58,11 +58,30 @@ describe("packed content plan", () => {
                     "sounds/story.json",
                 ],
             ],
-            ["data-assets.pack", ["assets/img/bg.png", "assets/img/text.txt"]],
-            ["data-root.pack", ["favicon.ico"]],
-            ["data-my_folder.pack", ["my folder/x.bin"]],
-            ["data-sounds.pack", ["sounds/a.ogg"]],
-            ["data-sounds-2.pack", ["sounds/b.ogg"]],
+            ["root.pack", ["favicon.ico"]],
+            ["assets-img.pack", ["assets/img/bg.png", "assets/img/text.txt"]],
+            ["my_folder.pack", ["my folder/x.bin"]],
+            ["sounds.pack", ["sounds/a.ogg"]],
+            ["sounds-2.pack", ["sounds/b.ogg"]],
+        ]);
+    });
+
+    it("keeps root.pack and code.pack for the player's files when folders share their names", async () => {
+        const root = join(await tempDir(), "dist");
+        await write(root, "index.html", "<!doctype html>");
+        await write(root, "code/a.bin", "a");
+        await write(root, "root/b.bin", "b");
+        await write(root, "robots.txt", "x");
+        await write(root, "assets/c.bin", "c");
+        await write(root, "assets/images/deep/d.png", "d");
+        const plan = await planArchives(root, 2_000_000);
+        expect(plan.map((a) => [a.name, a.files.map((f) => f.rel)])).toEqual([
+            ["code.pack", ["index.html"]],
+            ["root.pack", ["robots.txt"]],
+            ["assets.pack", ["assets/c.bin"]],
+            ["assets-images.pack", ["assets/images/deep/d.png"]],
+            ["code~2.pack", ["code/a.bin"]],
+            ["root~2.pack", ["root/b.bin"]],
         ]);
     });
 
@@ -86,19 +105,14 @@ describe("packContent", () => {
         expect(manifest).toMatchObject({
             format: 1,
             code: "code.pack",
-            assets: [
-                "data-assets.pack",
-                "data-root.pack",
-                "data-my_folder.pack",
-                "data-sounds.pack",
-            ],
+            assets: ["root.pack", "assets-img.pack", "my_folder.pack", "sounds.pack"],
             compressionLevel: 0,
             maxArchiveSize: 300_000_000,
         });
         const code = await entries(join(out, "code.pack"));
         expect([...code.keys()]).toContain("index.html");
         expect([...code.values()].every((e) => !e.compressed)).toBe(true);
-        const sounds = await entries(join(out, "data-sounds.pack"));
+        const sounds = await entries(join(out, "sounds.pack"));
         expect(sounds.get("sounds/b.ogg")?.bytes.equals(Buffer.alloc(1_200_000, 3))).toBe(true);
     });
 
@@ -115,7 +129,7 @@ describe("packContent", () => {
         expect(code.get("assets/main.js")?.bytes.toString()).toBe("export {};\n".repeat(200));
         expect(code.get("sounds/story.json")?.compressed).toBe(true);
         expect(code.get("sounds/story.json")?.bytes.toString()).toBe('{"lines":["hi"]}');
-        const assets = await entries(join(out, "data-assets.pack"));
+        const assets = await entries(join(out, "assets-img.pack"));
         expect(assets.get("assets/img/text.txt")?.compressed).toBe(true);
         expect(assets.get("assets/img/bg.png")?.compressed).toBe(false);
     });
@@ -129,7 +143,7 @@ describe("packContent", () => {
         await fs.mkdir(b);
         await packContent(root, a, { compressionLevel: 6 });
         await packContent(root, b, { compressionLevel: 6 });
-        for (const name of ["code.pack", "data-assets.pack", CONTENT_MANIFEST]) {
+        for (const name of ["code.pack", "assets-img.pack", CONTENT_MANIFEST]) {
             expect((await readFile(join(a, name))).equals(await readFile(join(b, name)))).toBe(
                 true,
             );
@@ -197,13 +211,13 @@ describe("bundleDesktop with packed content", () => {
             .filter((n) => n.startsWith("g/game/"))
             .sort();
         expect(gameFiles).toEqual([
+            "g/game/assets-img.pack",
             "g/game/code.pack",
-            "g/game/data-assets.pack",
-            "g/game/data-my_folder.pack",
-            "g/game/data-root.pack",
-            "g/game/data-sounds-2.pack",
-            "g/game/data-sounds.pack",
+            "g/game/my_folder.pack",
+            "g/game/root.pack",
             "g/game/roves-content.json",
+            "g/game/sounds-2.pack",
+            "g/game/sounds.pack",
         ]);
         const sums = zip.get("g/SHA256SUMS.txt")?.bytes.toString() ?? "";
         expect(sums).toContain("  game/code.pack");

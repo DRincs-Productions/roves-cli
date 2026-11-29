@@ -64,8 +64,8 @@ type Source = { file: string; compress?: boolean } | { bytes: Buffer };
 
 /**
  * Writes `outZip`: the base's entries (raw copies) with the game replaced by `contentDir`, the
- * MCP choice, the resolved project icon, `steam_appid.txt`, a rewritten `PROVENANCE.txt` and a
- * regenerated `SHA256SUMS.txt` when the base has them. A partial output is removed on failure.
+ * MCP choice, the resolved project icon, `steam_appid.txt`, a rewritten `PROVENANCE.txt` (Windows
+ * players up to v0.9.2) and a regenerated `SHA256SUMS.txt` when the base has them. A partial output is removed on failure.
  */
 export async function assemble(
     base: PlayerBase,
@@ -177,7 +177,8 @@ async function writePackage(
         rel === joinRel(layout.resourcesDir, DLC_DIR) ||
         rel.startsWith(`${joinRel(layout.resourcesDir, DLC_DIR)}/`) ||
         replaced.has(rel) ||
-        // Provenance of a sample game in older bases (release assets are shell only since v0.9.0).
+        // Older bases (up to v0.9.2): a sample game's provenance (release assets are shell only
+        // since v0.9.0) and the MCP bridge's npm lockfile and dependency list.
         rel.startsWith("provenance/visual-novel-template-") ||
         (!options.enableMcp && (inMcpDir(rel) || rel.startsWith("provenance/mcp-")));
     const kept = [...base.entries].filter(([rel]) => !excluded(rel));

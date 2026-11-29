@@ -10,7 +10,7 @@ commander layer over the API exported from `src/index.ts`; keep logic in the API
 This package must be able to do everything `DRincs-Productions/roves-action` does, so the
 action and Roves Packmaster can depend on it. Desktop assembly mirrors Packmaster's
 `src-tauri/src/cef_player.rs` (zip-to-zip copy keeping modes/symlinks, Windows
-`SHA256SUMS.txt` verify and regenerate, `PROVENANCE.txt` rewrite, icon precedence, Steam and MCP
+`SHA256SUMS.txt` verify and regenerate, `PROVENANCE.txt` rewrite of players up to v0.9.2, icon precedence, Steam and MCP
 rules); mobile mirrors the action's `action.yml` steps. When one of them changes a rule, change
 it here too (and the other way round), and update the tests.
 

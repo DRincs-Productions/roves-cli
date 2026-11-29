@@ -7,10 +7,12 @@
  *
  * - `code.pack`: `index.html` and every other code file (JS chunks, CSS, HTML, JSON, WASM,
  *   source maps), in one archive; the player pages it in (or inflates it) at boot.
- * - `data-<folder>[-N].pack`: every other file, grouped by its top-level folder (`data-root`
- *   for the files at the root) in path order, so a folder's files are adjacent and the
- *   player's read-ahead of "the next files" follows the folder; a group is split into parts of
- *   at most `maxArchiveSize` bytes (a larger single file gets a part of its own).
+ * - `<folder>[-<subfolder>][-N].pack`: every other file, grouped by its first two folder levels
+ *   (`assets/images/bg/a.png` -> `assets-images.pack`, `sounds/a.ogg` -> `sounds.pack`, the files
+ *   at the root -> `root.pack`) in path order, so a folder's files are adjacent and the player's
+ *   read-ahead of "the next files" follows the folder; a group is split into parts of at most
+ *   `maxArchiveSize` bytes (a larger single file gets a part of its own). A name already taken
+ *   (a folder called `root` or `code`, or `a b` next to `a_b`) gets a `~2`, `~3`... suffix.
  * - Already-compressed media (images, audio, video, fonts, archives) are always stored.
  */
 import { lstat, writeFile } from "node:fs/promises";
@@ -23,6 +25,8 @@ export const CONTENT_LAYOUTS: readonly ContentLayout[] = ["archive", "files"];
 export const CONTENT_MANIFEST = "roves-content.json";
 export const CONTENT_FORMAT = 1;
 export const CODE_ARCHIVE = "code.pack";
+/** The archive of the files at the root of the game folder. */
+export const ROOT_ARCHIVE = "root.pack";
 export const DEFAULT_COMPRESSION_LEVEL = 0;
 /** 300 MB. */
 export const DEFAULT_MAX_ARCHIVE_SIZE = 300_000_000;
@@ -152,11 +156,13 @@ export function isCodeFile(rel: string): boolean {
     return CODE_EXTENSIONS.has(extname(rel).toLowerCase());
 }
 
-/** `assets` -> `assets`; anything outside `[A-Za-z0-9._-]` becomes `_`. */
+/**
+ * The archive group of a file: its first two folder levels joined by `-` (`assets/images/bg/a.png`
+ * -> `assets-images`), `""` for the files at the root. Anything outside `[A-Za-z0-9._-]` becomes `_`.
+ */
 function groupName(rel: string): string {
-    const slash = rel.indexOf("/");
-    if (slash < 0) return "root";
-    return rel.slice(0, slash).replace(/[^A-Za-z0-9._-]/g, "_") || "_";
+    const folders = rel.split("/").slice(0, -1).slice(0, 2);
+    return folders.map((f) => f.replace(/[^A-Za-z0-9._-]/g, "_") || "_").join("-");
 }
 
 interface Planned {
@@ -191,7 +197,9 @@ export async function planArchives(contentDir: string, maxArchiveSize: number): 
     }
     const out = [code];
     const used = new Set([CODE_ARCHIVE]);
-    for (const [group, files] of groups) {
+    // The root files first, so they always get root.pack (a folder called "root" gets root~2).
+    const ordered = [...groups].sort(([a], [b]) => Number(b === "") - Number(a === ""));
+    for (const [group, files] of ordered) {
         const parts: { rel: string; size: number }[][] = [];
         let current: { rel: string; size: number }[] = [];
         let size = 0;
@@ -206,8 +214,8 @@ export async function planArchives(contentDir: string, maxArchiveSize: number): 
         }
         if (current.length > 0) parts.push(current);
         parts.forEach((part, i) => {
-            let name = `data-${group}${i === 0 ? "" : `-${i + 1}`}.pack`;
-            // Two folders that sanitize to the same name ("a b", "a_b").
+            let name = `${group || "root"}${i === 0 ? "" : `-${i + 1}`}.pack`;
+            // A folder called "root" or "code", or two that sanitize to the same name ("a b", "a_b").
             for (let n = 2; used.has(name); n++) name = name.replace(/\.pack$/, `~${n}.pack`);
             used.add(name);
             out.push({ name, files: part });

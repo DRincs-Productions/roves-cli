@@ -18,6 +18,7 @@ import { RovesError } from "./errors";
 import { ZipReader, type ZipEntryInfo } from "./zip";
 
 export const CHECKSUMS = "SHA256SUMS.txt";
+/** Build record of the Windows players up to v0.9.2 (later ones ship only `licenses/`). */
 export const PROVENANCE = "PROVENANCE.txt";
 /** Window icon file name, in the platform's resources folder (read by the player at startup). */
 export const PROJECT_ICON_FILE = "icon.png";
@@ -26,7 +27,7 @@ export const ROVES_FALLBACK_ICO = "roves.ico";
 export const STEAM_APP_ID_FILE = "steam_appid.txt";
 export const GAME_DIR = "game";
 export const MCP_DIR = "mcp";
-/** Written by the engine CI at the end of the Windows `PROVENANCE.txt` of the `_mcp` asset. */
+/** Written by the engine CI at the end of the `PROVENANCE.txt` of the `_mcp` asset (up to v0.9.2). */
 export const MCP_PROVENANCE_HEADER = "MCP-enabled development package";
 /** Files of a complete MCP-enabled package, relative to the platform's `mcp/` folder. */
 export const MCP_REQUIRED = [
@@ -63,14 +64,7 @@ export const LAYOUT: Record<
         rootMarker: WINDOWS_EXE,
         exeDir: "",
         resourcesDir: "",
-        required: [
-            WINDOWS_EXE,
-            "play.dll",
-            "play.exe.manifest",
-            "libcef.dll",
-            PROVENANCE,
-            CHECKSUMS,
-        ],
+        required: [WINDOWS_EXE, "play.dll", "play.exe.manifest", "libcef.dll", CHECKSUMS],
         steamLibrary: "steam_api64.dll",
     },
     macos: {
@@ -147,7 +141,7 @@ export function macosBundleNames(infoPlist: string): { executable: string; icns:
 export class PlayerBase {
     /** Verified `SHA256SUMS.txt` (path -> lowercase hex), when the package ships one. */
     checksums: Map<string, string> | undefined;
-    /** Complete MCP-enabled package (every MCP file, plus the MCP section of `PROVENANCE.txt`). */
+    /** Complete MCP-enabled package (every MCP file, plus the MCP section of an older `PROVENANCE.txt`). */
     mcpCapable = false;
     /** The player executable, relative to the package root. */
     executable = WINDOWS_EXE;

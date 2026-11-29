@@ -34,7 +34,7 @@ import vscodeSettingsTemplate from "./templates/mod/vscode-settings.json.tmpl";
 /** Versions the generated project starts from (the add-on side of the Roves tooling). */
 export const CREATE_VERSIONS = {
     "@drincs/roves-api": "^0.12.0",
-    "@drincs/roves-cli": "^0.6.0",
+    "@drincs/roves-cli": "^0.7.0",
     "@biomejs/biome": "^2.5.14",
     jsdom: "^27.4.0",
     tsup: "^9.0.0",
