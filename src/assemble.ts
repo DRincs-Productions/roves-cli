@@ -23,6 +23,7 @@ import {
 } from "./base";
 import type { DesktopPlatform } from "./constants";
 import { CONTENT_MANIFEST, type PackedContent } from "./content";
+import { EFFECTS_FILE } from "./effects";
 import { GAME_IDENTITY_FILE } from "./mods";
 import { RovesError } from "./errors";
 import { setExeIcon } from "./exe-icon";
@@ -58,6 +59,8 @@ export interface AssembleOptions {
     gameIdentity?: Buffer;
     /** Signed DLC files, written to `dlc/<name>` next to `game/`. */
     dlc?: { name: string; file: string }[];
+    /** `game/roves-effects.json`: the build's CSS effects for the player's shader warmup. */
+    effects?: Buffer;
 }
 
 type Source = { file: string; compress?: boolean } | { bytes: Buffer };
@@ -120,12 +123,16 @@ async function writePackage(
     } else {
         for (const rel of await walkDirectory(options.contentDir)) {
             if (rel.endsWith("/")) addedDirs.push(`${gameDir}/${rel.slice(0, -1)}`);
-            else if (!(options.gameIdentity && rel === GAME_IDENTITY_FILE)) {
+            else if (
+                !(options.gameIdentity && rel === GAME_IDENTITY_FILE) &&
+                !(options.effects && rel === EFFECTS_FILE)
+            ) {
                 added.push([`${gameDir}/${rel}`, { file: join(options.contentDir, rel) }]);
             }
         }
     }
     if (options.gameIdentity) added.push([identityFile, { bytes: options.gameIdentity }]);
+    if (options.effects) added.push([`${gameDir}/${EFFECTS_FILE}`, { bytes: options.effects }]);
     if (options.dlc?.length) {
         const dlcDir = joinRel(layout.resourcesDir, DLC_DIR);
         addedDirs.push(dlcDir);

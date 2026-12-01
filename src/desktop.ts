@@ -29,6 +29,7 @@ import {
     validateCompressionLevel,
 } from "./content";
 import { type DownloadProgress, ensureShellAsset, resolveShellVersion } from "./download";
+import { EFFECTS_FILE, type EffectsFile, extractEffects } from "./effects";
 import { RovesError } from "./errors";
 import { resolveProjectIcon } from "./icon";
 import {
@@ -238,6 +239,13 @@ export async function bundleDesktop(options: BundleDesktopOptions): Promise<Desk
     const addons = await prepareAddons(options, contentDir, shellVersion, log);
     for (const warning of addons.warnings) log(warning);
     valid.warnings.push(...addons.warnings);
+    // Shader warmup: the build's CSS effects, drawn by the player on a cold GPU cache.
+    const effects = await extractEffects(contentDir);
+    log(
+        effects
+            ? `warmup: ${EFFECTS_FILE} effects=${effects.effects.length} root-variables=${Object.keys(effects.root).length}`
+            : "warmup: no CSS effects to prepare",
+    );
     // Packed once for every platform (the archives are platform independent).
     const packDir =
         contentLayout === "archive" ? await mkdtemp(join(tmpdir(), "roves-content-")) : undefined;
@@ -264,6 +272,7 @@ export async function bundleDesktop(options: BundleDesktopOptions): Promise<Desk
                 packed,
                 identity: addons.identity,
                 dlcFiles: addons.dlc,
+                effects: effects ?? undefined,
                 log,
             });
             result.warnings.unshift(...valid.warnings);
@@ -365,6 +374,7 @@ async function bundleOne(
         packed?: PackedContent;
         identity?: GameIdentity;
         dlcFiles: { name: string; file: string }[];
+        effects?: EffectsFile;
         log: (message: string) => void;
     },
 ): Promise<DesktopBundleResult> {
@@ -432,6 +442,13 @@ async function bundleOne(
                     ? Buffer.from(`${JSON.stringify(options.identity, null, 2)}\n`, "utf8")
                     : undefined,
                 dlc: options.dlcFiles,
+                effects: options.effects
+                    ? Buffer.from(
+                          `${JSON.stringify(options.effects)}
+`,
+                          "utf8",
+                      )
+                    : undefined,
             },
             archivePath,
         );

@@ -72,6 +72,7 @@ export {
     parseArchiveSize,
     validateCompressionLevel,
 } from "./content";
+export { EFFECTS_FILE, type EffectsFile, extractEffects, MAX_EFFECTS } from "./effects";
 export { RovesError } from "./errors";
 export { setExeIcon } from "./exe-icon";
 export {
