@@ -53,6 +53,8 @@ export interface GameIdentity {
     dlc: DlcRegistry;
     /** Libraries the game exposes to add-ons (see {@link detectSharedLibraries}). */
     shared: Record<string, SharedLibrary>;
+    /** The build prepares its heavy screens on a cold GPU cache (see {@link detectPrepare}). */
+    prepare: boolean;
 }
 
 /** A library the game built as its own named entry chunk, for add-ons to import. */
@@ -248,7 +250,24 @@ export async function readGameIdentity(
         mods: options.mods ?? (roves.mods === undefined ? true : roves.mods !== false),
         dlc: await readDlcRegistry(projectDir),
         shared: {},
+        prepare: false,
     };
+}
+
+/** The host API command `prepare()` of `@drincs/roves-api/startup` sends first. */
+const PREPARE_COMMAND = "prepare_needed";
+
+/**
+ * Whether the build calls `prepare()` from `@drincs/roves-api/startup` (first-launch
+ * preparation): the command name survives minification and is only in a build that imports
+ * it. The player then keeps its startup screen until the game prepared, on cold GPU caches.
+ */
+export async function detectPrepare(contentDir: string): Promise<boolean> {
+    for (const rel of await walkDirectory(contentDir)) {
+        if (!/\.m?js$/.test(rel)) continue;
+        if ((await readFile(join(contentDir, rel), "utf8")).includes(PREPARE_COMMAND)) return true;
+    }
+    return false;
 }
 
 /** Names a chunk exports (`export { a as B, c }` statements). */

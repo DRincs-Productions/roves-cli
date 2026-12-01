@@ -5,6 +5,7 @@ import { bundleDesktop } from "../src/desktop";
 import {
     addonFileName,
     checkMod,
+    detectPrepare,
     detectSharedLibraries,
     findPackagedGame,
     initMod,
@@ -154,6 +155,7 @@ describe("bundle with mods and DLC", () => {
             mods: true,
             dlc: { "chapter-6": { "1.0.0": await sha256File(shipped) } },
             shared: {},
+            prepare: false,
         });
         const zip = await readZip(result?.archivePath as string);
         const sums = text(zip, "roves-game/SHA256SUMS.txt");
@@ -227,6 +229,19 @@ describe("bundle with mods and DLC", () => {
         expect(none?.warnings.join("\n")).toContain("no mod or DLC support");
         const identity = join(tmp, "out3", "roves-game", "game", "roves-game.json");
         expect(await stat(identity).catch(() => null)).toBeNull();
+    });
+});
+
+describe("first-launch preparation", () => {
+    it("is detected from a build that calls prepare()", async () => {
+        const root = await tempDir();
+        await write(root, "dist/index.html", "<script src=assets/index.js></script>");
+        await write(root, "dist/assets/index.js", 'console.log("menu")');
+        expect(await detectPrepare(join(root, "dist"))).toBe(false);
+        // Minified roves-api startup module, in a lazily loaded chunk.
+        await write(root, "dist/assets/menu-Ab12Cd34.js", 'f(a,"prepare_needed")');
+        expect(await detectPrepare(join(root, "dist"))).toBe(true);
+        await rm(root, { recursive: true, force: true });
     });
 });
 

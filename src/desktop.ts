@@ -33,6 +33,7 @@ import { RovesError } from "./errors";
 import { resolveProjectIcon } from "./icon";
 import {
     addonFileName,
+    detectPrepare,
     detectSharedLibraries,
     findProjectDir,
     GAME_IDENTITY_FILE,
@@ -312,9 +313,10 @@ async function prepareAddons(
     const identity = await readGameIdentity(projectDir, { mods: options.mods });
     const detected = await detectSharedLibraries(projectDir, contentDir);
     identity.shared = detected.shared;
+    identity.prepare = await detectPrepare(contentDir);
     const sharedNames = Object.entries(identity.shared).map(([lib, s]) => `${lib}@${s.version}`);
     log(
-        `mods: ${GAME_IDENTITY_FILE} ${identity.name}@${identity.version} mods=${identity.mods} official-dlc=${Object.keys(identity.dlc).length} shared=[${sharedNames.join(" ")}]`,
+        `mods: ${GAME_IDENTITY_FILE} ${identity.name}@${identity.version} mods=${identity.mods} official-dlc=${Object.keys(identity.dlc).length} shared=[${sharedNames.join(" ")}] prepare=${identity.prepare}`,
     );
     const warnings = detected.warnings;
     if (dlcPaths.length === 0) return { identity, dlc: [], warnings, cleanup: none };
