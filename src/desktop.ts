@@ -239,7 +239,7 @@ export async function bundleDesktop(options: BundleDesktopOptions): Promise<Desk
     const addons = await prepareAddons(options, contentDir, shellVersion, log);
     for (const warning of addons.warnings) log(warning);
     valid.warnings.push(...addons.warnings);
-    // Shader warmup: the build's CSS effects, drawn by the player on a cold GPU cache.
+    // The build's CSS effects, recorded for a future shader warmup (no player reads them yet).
     const effects = await extractEffects(contentDir);
     log(
         effects
