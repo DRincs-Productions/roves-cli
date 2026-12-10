@@ -239,7 +239,7 @@ export async function bundleDesktop(options: BundleDesktopOptions): Promise<Desk
     const addons = await prepareAddons(options, contentDir, shellVersion, log);
     for (const warning of addons.warnings) log(warning);
     valid.warnings.push(...addons.warnings);
-    // The build's CSS effects, recorded for a future shader warmup (no player reads them yet).
+    // The build's CSS effects, precompiled by the Windows player on the Roves CEF build.
     const effects = await extractEffects(contentDir);
     log(
         effects
