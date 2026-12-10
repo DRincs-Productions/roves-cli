@@ -53,7 +53,7 @@ export interface GameIdentity {
     dlc: DlcRegistry;
     /** Libraries the game exposes to add-ons (see {@link detectSharedLibraries}). */
     shared: Record<string, SharedLibrary>;
-    /** The build prepares its heavy screens on a cold GPU cache (see {@link detectPrepare}). */
+    /** The build does startup work under the startup screen (see {@link detectPrepare}). */
     prepare: boolean;
 }
 
@@ -258,9 +258,9 @@ export async function readGameIdentity(
 const PREPARE_COMMAND = "prepare_needed";
 
 /**
- * Whether the build calls `prepare()` from `@drincs/roves-api/startup` (first-launch
+ * Whether the build calls `prepare()` from `@drincs/roves-api/startup` (startup
  * preparation): the command name survives minification and is only in a build that imports
- * it. The player then keeps its startup screen until the game prepared, on cold GPU caches.
+ * it. The player then keeps its startup screen at every launch until the game prepared.
  */
 export async function detectPrepare(contentDir: string): Promise<boolean> {
     for (const rel of await walkDirectory(contentDir)) {

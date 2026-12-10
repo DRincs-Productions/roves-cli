@@ -232,7 +232,7 @@ describe("bundle with mods and DLC", () => {
     });
 });
 
-describe("first-launch preparation", () => {
+describe("startup preparation", () => {
     it("is detected from a build that calls prepare()", async () => {
         const root = await tempDir();
         await write(root, "dist/index.html", "<script src=assets/index.js></script>");

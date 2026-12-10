@@ -2,11 +2,11 @@
  * The game's CSS effects (`game/roves-effects.json`), recorded for a future shader warmup.
  *
  * The first time Chromium draws new content on a cold GPU cache it compiles the shaders it
- * needs, which freezes a frame. No current player reads this file: drawing these effects in a
- * hidden browser did not match the pipelines a real screen needs (engine README, "First-use GPU
- * stalls and first-launch preparation"), so the Windows player dropped that warmup. The file is
- * kept (user decision 2026-12-02) while the custom CEF build adds precompilation from recorded
- * Skia pipeline keys. The game changes nothing: this reads the build's stylesheets.
+ * needs, which freezes a frame. No current player reads this file yet: drawing these effects
+ * in a hidden browser did not match the pipelines a real screen needs (engine README,
+ * "First-use GPU stalls"). The Roves CEF build is adding a precompilation of the pipelines of
+ * these effects at startup (user decision 2026-12-10). The game changes nothing: this reads
+ * the build's stylesheets.
  *
  * Every rule that sets a shader-picking property becomes an effect (its paint declarations and
  * custom properties); `root` holds the custom properties the effects reference, from `:root`
