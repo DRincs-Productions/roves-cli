@@ -34,7 +34,7 @@ const TAILWIND = `
 }
 `;
 
-describe("shader warmup effects", () => {
+describe("precompiled CSS effects", () => {
     it("reads the build's effects and the variables they reference", async () => {
         const root = await tempDir();
         await write(root, "dist/index.html", "<p>x</p>");
@@ -77,18 +77,23 @@ describe("shader warmup effects", () => {
         expect((await extractEffects(join(root, "b")))?.effects).toHaveLength(MAX_EFFECTS);
     });
 
-    it("is written next to the game by bundle", async () => {
+    it("is written next to the game by bundle only when asked", async () => {
         const tmp = await tempDir();
         const content = await dist(join(tmp, "dist"));
         await write(content, "assets/app.css", ".m { backdrop-filter: blur(8px) }");
-        const [result] = await bundleDesktop({
-            contentDir: content,
-            platforms: ["linux"],
-            shellZip: await linuxBase(tmp),
-            outDir: join(tmp, "out"),
-        });
-        const zip = await readZip(result?.archivePath as string);
-        const name = [...zip.keys()].find((n) => n.endsWith(`/game/${EFFECTS_FILE}`));
+        const bundle = async (out: string, precompileEffects?: boolean) => {
+            const [result] = await bundleDesktop({
+                contentDir: content,
+                platforms: ["linux"],
+                shellZip: await linuxBase(tmp),
+                outDir: join(tmp, out),
+                precompileEffects,
+            });
+            const zip = await readZip(result?.archivePath as string);
+            return { zip, name: [...zip.keys()].find((n) => n.endsWith(`/game/${EFFECTS_FILE}`)) };
+        };
+        expect((await bundle("off")).name).toBeUndefined();
+        const { zip, name } = await bundle("on", true);
         expect(name).toBeDefined();
         expect(JSON.parse(zip.get(name as string)?.bytes.toString("utf8") ?? "")).toEqual({
             format: 1,

@@ -55,6 +55,7 @@ roves bundle -c dist --content-layout files            # loose files instead of 
 | `--steam`                   | Steam variant (Steamworks redistributable next to the executable).                                                                                              |
 | `--steam-app-id <id>`       | Writes `steam_appid.txt` next to the executable (development). Requires `--steam`.                                                                              |
 | `--enable-mcp`              | MCP-enabled development player. Not with `--steam`.                                                                                                             |
+| `--precompile-effects`      | Writes `game/roves-effects.json` so the Windows player precompiles the game's CSS effects at every launch. Default off; see "Precompiled effects". |
 | `--no-mods`                 | Do not load third-party mods (default: the game's `package.json` `roves.mods`, else allowed). DLC still load. See "Mods and DLC".                               |
 | `--dlc <path>`              | Ship an official DLC in `dlc/` next to `game/`: a DLC folder (packed and registered in the project's `roves-dlc.json`) or a registered `.rovesmod`. Repeatable. |
 | `--project-dir <dir>`       | The game's project folder with its `package.json`. Default: the nearest one above the content dir.                                                              |
@@ -100,6 +101,17 @@ An add-on's `package.json`: `name` (id), `displayName`, `description`, `author`,
 and `roves`: `kind` (`mod`/`dlc`), `game: {name, version}` (npm range), `mods` (required
 add-ons), `steamAppId` (DLC). The cover is `cover.png`/`cover.jpg`/`cover.webp`; files in
 `overrides/` replace the game's.
+
+#### Precompiled effects
+
+The first time a game draws a new combination of heavy CSS effects (blurs, `backdrop-filter`,
+shadows, gradients, masks, blend modes), the GPU compiles the pipelines it needs and a frame
+can stall. `--precompile-effects` writes `game/roves-effects.json`, the effects found in the
+build's stylesheets, and the Windows player hands them to the GPU to compile at every launch,
+before the game draws. It is off by default: the precompilation costs CPU work at every launch
+(about 2.4 s of background work on a cold cache, 0.6 s on a warm one, for the base set alone),
+so enable it only for a game with heavy effects that shows that stall. Without the file the
+player precompiles nothing. macOS and Linux players ignore the file for now.
 
 #### Packed game content
 

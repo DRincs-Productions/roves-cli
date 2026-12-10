@@ -59,7 +59,7 @@ export interface AssembleOptions {
     gameIdentity?: Buffer;
     /** Signed DLC files, written to `dlc/<name>` next to `game/`. */
     dlc?: { name: string; file: string }[];
-    /** `game/roves-effects.json`: the build's CSS effects for the player's shader warmup. */
+    /** `game/roves-effects.json`: the build's CSS effects the player precompiles (`precompileEffects`). */
     effects?: Buffer;
 }
 

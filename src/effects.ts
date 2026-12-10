@@ -1,11 +1,14 @@
 /**
- * The game's CSS effects (`game/roves-effects.json`), recorded for a future shader warmup.
+ * The game's CSS effects (`game/roves-effects.json`), written only with `--precompile-effects`
+ * (`precompileEffects`, default off).
  *
  * The first time Chromium draws new content on a cold GPU cache it compiles the shaders it
  * needs, which freezes a frame. The Windows player turns every effect into paint cases that
  * the Roves CEF build precompiles when its GPU process starts (engine README, "First-use GPU
  * stalls"; drawing the effects in a hidden browser did not match the pipelines a real screen
- * needs). The game changes nothing: this reads the build's stylesheets.
+ * needs). Without the file the player precompiles nothing. The precompilation runs at every
+ * launch and costs GPU-process CPU, so it is meant for games with heavy effects. The game
+ * changes nothing: this reads the build's stylesheets.
  *
  * Every rule that sets a shader-picking property becomes an effect (its paint declarations and
  * custom properties); `root` holds the custom properties the effects reference, from `:root`

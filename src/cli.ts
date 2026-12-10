@@ -132,6 +132,10 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
             "--enable-mcp",
             "package the MCP-enabled development player (AI agents can drive the game; never ship it)",
         )
+        .option(
+            "--precompile-effects",
+            "write game/roves-effects.json so the Windows player precompiles the game's CSS effects (blurs, shadows, blend modes) at every launch; costs CPU at each launch, for games with heavy effects only",
+        )
         .addOption(
             new Option(
                 "--content-layout <layout>",
@@ -210,6 +214,7 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
                 steam: Boolean(options.steam),
                 steamAppId: options.steamAppId,
                 enableMcp: Boolean(options.enableMcp),
+                precompileEffects: Boolean(options.precompileEffects),
                 // The default may fall back to loose files for an old --shell-version; an
                 // explicit "archive" never does.
                 contentLayout:

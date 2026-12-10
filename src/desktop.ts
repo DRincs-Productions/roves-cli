@@ -69,6 +69,12 @@ export interface BundleDesktopOptions {
     steamAppId?: string;
     /** Package the MCP-enabled development player (`roves_shell_<platform>_mcp.zip`). */
     enableMcp?: boolean;
+    /**
+     * Write `game/roves-effects.json` (default off): the build's CSS effects, which the Windows
+     * player hands to the GPU to precompile at every launch. Worth it only for games with heavy
+     * effects (blurs, shadows, blend modes); the precompilation costs CPU at every launch.
+     */
+    precompileEffects?: boolean;
     /** Base name of the zip and of the folder inside it (default `roves-game`). */
     name?: string;
     /**
@@ -239,13 +245,14 @@ export async function bundleDesktop(options: BundleDesktopOptions): Promise<Desk
     const addons = await prepareAddons(options, contentDir, shellVersion, log);
     for (const warning of addons.warnings) log(warning);
     valid.warnings.push(...addons.warnings);
-    // The build's CSS effects, precompiled by the Windows player on the Roves CEF build.
-    const effects = await extractEffects(contentDir);
-    log(
-        effects
-            ? `warmup: ${EFFECTS_FILE} effects=${effects.effects.length} root-variables=${Object.keys(effects.root).length}`
-            : "warmup: no CSS effects to prepare",
-    );
+    // The build's CSS effects, precompiled at every launch by the Windows player (opt-in).
+    const effects = options.precompileEffects ? await extractEffects(contentDir) : null;
+    if (options.precompileEffects)
+        log(
+            effects
+                ? `precompile effects: ${EFFECTS_FILE} effects=${effects.effects.length} root-variables=${Object.keys(effects.root).length}`
+                : "precompile effects: no CSS effects found",
+        );
     // Packed once for every platform (the archives are platform independent).
     const packDir =
         contentLayout === "archive" ? await mkdtemp(join(tmpdir(), "roves-content-")) : undefined;
