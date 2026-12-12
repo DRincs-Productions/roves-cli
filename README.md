@@ -191,8 +191,8 @@ asset.
 
 ### Shell version pin
 
-`src/shell-version.txt` pins the desktop player to a patch range (currently **v0.9.x**): every
-run uses the newest published `v0.9.N` release, so player fixes reach games without a new CLI
+`src/shell-version.txt` pins the desktop player to a patch range (currently **v0.10.x**): every
+run uses the newest published `v0.10.N` release, so player fixes reach games without a new CLI
 release. The range is resolved through the GitHub release list (with `GITHUB_TOKEN`/`GH_TOKEN`
 when set, cached for an hour; offline, the newest cached player of the range).
 `--shell-version` overrides it with an exact tag (`v0.9.2`) or another range. Android/iOS use
@@ -269,7 +269,7 @@ Bump `version` in `package.json`, commit, then push a tag `v<version>` (e.g. `v0
 repository secret), creates a GitHub Release and attaches the standalone executables for
 Windows (x64), macOS (arm64) and Linux (x64).
 
-A new engine patch release (`v0.9.N`) needs nothing here: the `v0.9.x` range picks it up. Bump
+A new engine patch release (`v0.10.N`) needs nothing here: the `v0.10.x` range picks it up. Bump
 `src/shell-version.txt` (and release the CLI) only for a new minor or major player
 (`v0.10.x`), whose package layout or rules may differ.
 
