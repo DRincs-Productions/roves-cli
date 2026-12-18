@@ -36,7 +36,7 @@ then:
 roves bundle -c dist                                   # host platform -> ./roves-game.zip + ./roves-game/
 roves bundle -c dist -p windows,macos,linux -n my-game -o release   # release/my-game_<platform>.zip
 roves bundle -c dist --steam --steam-app-id 480        # Steam variant + steam_appid.txt
-roves bundle -c dist --enable-mcp -n my-game_mcp       # MCP development player (never ship it)
+roves bundle -c dist --enable-mcp -n my-game_mcp       # MCP-enabled desktop package for testing or release
 roves bundle -c dist --icon-png icon.png --icon-ico icon.ico
 roves bundle -c dist -p linux --json                   # machine-readable result
 roves bundle -c dist --compression-level 6 --max-archive-size 500MB   # smaller download
@@ -54,7 +54,7 @@ roves bundle -c dist --content-layout files            # loose files instead of 
 | `--icon-ico <file>`         | `.ico` for `play.exe`. Default: generated from the PNG, else `icon.ico`/`favicon.ico`.                                                                          |
 | `--steam`                   | Steam variant (Steamworks redistributable next to the executable).                                                                                              |
 | `--steam-app-id <id>`       | Writes `steam_appid.txt` next to the executable (development). Requires `--steam`.                                                                              |
-| `--enable-mcp`              | MCP-enabled development player. Not with `--steam`.                                                                                                             |
+| `--enable-mcp`              | MCP-enabled player. Not with `--steam`.                                                                                                             |
 | `--precompile-effects`      | Writes `game/roves-effects.json` so the Windows player precompiles the game's CSS effects at every launch. Default off; see "Precompiled effects".              |
 | `--no-mods`                 | Do not load third-party mods (default: the game's `package.json` `roves.mods`, else allowed). DLC still load. See "Mods and DLC".                               |
 | `--dlc <path>`              | Ship an official DLC in `dlc/` next to `game/`: a DLC folder (packed and registered in the project's `roves-dlc.json`) or a registered `.rovesmod`. Repeatable. |
