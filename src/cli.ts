@@ -166,6 +166,10 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
             collect,
         )
         .option(
+            "--splash <file>",
+            "custom startup screen: a JS/TS module written with defineSplash of @drincs/roves-api/splash, bundled with the images it imports into game/roves-splash/",
+        )
+        .option(
             "--project-dir <dir>",
             "the game's project folder with its package.json (name and version that mods are checked against; default: the nearest one above the content dir)",
         )
@@ -228,6 +232,7 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
                 mods: command.getOptionValueSource("mods") === "default" ? undefined : options.mods,
                 projectDir: options.projectDir,
                 dlc: options.dlc,
+                splash: options.splash,
                 outDir: options.outDir,
                 extract: options.extract,
                 shellVersion: validateShellVersion(options.shellVersion),

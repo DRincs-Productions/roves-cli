@@ -16,6 +16,7 @@ import { glob } from "tinyglobby";
 import { macosBundleNames } from "./base";
 import { STORED_EXTENSIONS } from "./content";
 import { RovesError } from "./errors";
+import type { GameSplash } from "./splash";
 import { S_IFREG, sha256File, walkDirectory, ZipReader, ZipWriter } from "./zip";
 
 export const ADDON_MANIFEST = "package.json";
@@ -55,6 +56,8 @@ export interface GameIdentity {
     shared: Record<string, SharedLibrary>;
     /** The build does startup work under the startup screen (see {@link detectPrepare}). */
     prepare: boolean;
+    /** The custom startup screen (`--splash`, see `splash.ts`); absent without one. */
+    splash?: GameSplash;
 }
 
 /** A library the game built as its own named entry chunk, for add-ons to import. */

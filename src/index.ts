@@ -47,8 +47,19 @@ export {
     DEFAULT_NAME,
     type DesktopBundleResult,
     type DesktopStage,
+    SPLASH_MIN_SHELL,
+    shellRunsSplash,
     validateDesktopOptions,
 } from "./desktop";
+export {
+    buildSplash,
+    type GameSplash,
+    type NativeMode,
+    parseSplashConfig,
+    SPLASH_DIR,
+    SPLASH_ENTRY,
+    type SplashBuild,
+} from "./splash";
 export {
     type DownloadProgress,
     defaultCacheDir,

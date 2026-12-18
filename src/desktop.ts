@@ -6,6 +6,7 @@
 import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import semver from "semver";
 import { assemble } from "./assemble";
 import { PlayerBase, ROVES_FALLBACK_ICO } from "./base";
 import {
@@ -47,7 +48,11 @@ import {
     scratchDir,
     shellLoadsMods,
 } from "./mods";
+import { buildSplash, checkSplashFree } from "./splash";
 import { extractZip } from "./zip";
+
+/** First player that runs a custom startup screen (`splash`). */
+export const SPLASH_MIN_SHELL = "v0.10.1";
 
 export const DEFAULT_NAME = "roves-game";
 
@@ -121,6 +126,12 @@ export interface BundleDesktopOptions {
      * `roves-dlc.json`) or `.rovesmod` files already registered there.
      */
     dlc?: string[];
+    /**
+     * Custom startup screen: a module written with `defineSplash` of `@drincs/roves-api/splash`,
+     * bundled with what it imports into `game/roves-splash/` (needs the game's `package.json`
+     * and the player {@link SPLASH_MIN_SHELL} or later).
+     */
+    splash?: string;
 }
 
 export interface DesktopBundleResult {
@@ -262,6 +273,7 @@ export async function bundleDesktop(options: BundleDesktopOptions): Promise<Desk
             packed = await packContent(contentDir, packDir, {
                 compressionLevel: valid.compressionLevel,
                 maxArchiveSize: valid.maxArchiveSize,
+                extraFiles: addons.extra,
             });
             log(`content: packed ${packed.summary}`);
         }
@@ -279,6 +291,8 @@ export async function bundleDesktop(options: BundleDesktopOptions): Promise<Desk
                 packed,
                 identity: addons.identity,
                 dlcFiles: addons.dlc,
+                extraFiles: addons.extra,
+                looseFiles: addons.loose,
                 effects: effects ?? undefined,
                 log,
             });
@@ -304,6 +318,61 @@ async function prepareAddons(
 ): Promise<{
     identity?: GameIdentity;
     dlc: { name: string; file: string }[];
+    /** Files added to `game/` (the splash bundle), relative path -> file on disk. */
+    extra: { rel: string; file: string }[];
+    /** Files always added loose to `game/` (the splash's native image). */
+    loose: { rel: string; file: string }[];
+    warnings: string[];
+    cleanup: () => Promise<void>;
+}> {
+    const base = await prepareIdentity(options, contentDir, shellVersion, log);
+    if (!options.splash) return { ...base, extra: [], loose: [] };
+    if (!base.identity) {
+        await base.cleanup();
+        throw new RovesError(
+            `--splash needs the game's package.json (none found from ${contentDir} upwards): pass --project-dir`,
+        );
+    }
+    if (!options.shellZip && !shellRunsSplash(shellVersion)) {
+        await base.cleanup();
+        throw new RovesError(
+            `--splash needs the player ${SPLASH_MIN_SHELL} or later (--shell-version ${shellVersion})`,
+        );
+    }
+    try {
+        await checkSplashFree(contentDir);
+        const splash = await buildSplash(options.splash, { cacheDir: options.cacheDir, log });
+        base.identity.splash = splash.manifest;
+        log(`splash: ${options.splash} ${splash.summary}`);
+        return {
+            ...base,
+            extra: splash.files,
+            loose: splash.loose,
+            cleanup: async () => {
+                await splash.cleanup();
+                await base.cleanup();
+            },
+        };
+    } catch (error) {
+        await base.cleanup();
+        throw error;
+    }
+}
+
+/** `v0.10.1` >= {@link SPLASH_MIN_SHELL}; pre-release suffixes are ignored. */
+export function shellRunsSplash(shellVersion: string): boolean {
+    const clean = (tag: string) => semver.coerce(tag)?.version ?? "0.0.0";
+    return semver.gte(clean(shellVersion), clean(SPLASH_MIN_SHELL));
+}
+
+async function prepareIdentity(
+    options: BundleDesktopOptions,
+    contentDir: string,
+    shellVersion: string,
+    log: (message: string) => void,
+): Promise<{
+    identity?: GameIdentity;
+    dlc: { name: string; file: string }[];
     warnings: string[];
     cleanup: () => Promise<void>;
 }> {
@@ -313,9 +382,9 @@ async function prepareAddons(
         ? resolve(options.projectDir)
         : await findProjectDir(contentDir);
     if (!projectDir) {
-        if (dlcPaths.length > 0 || options.mods !== undefined) {
+        if (dlcPaths.length > 0 || options.mods !== undefined || options.splash) {
             throw new RovesError(
-                `mods and DLC need the game's package.json (none found from ${contentDir} upwards): pass --project-dir`,
+                `mods, DLC and --splash need the game's package.json (none found from ${contentDir} upwards): pass --project-dir`,
             );
         }
         return {
@@ -381,6 +450,8 @@ async function bundleOne(
         packed?: PackedContent;
         identity?: GameIdentity;
         dlcFiles: { name: string; file: string }[];
+        extraFiles: { rel: string; file: string }[];
+        looseFiles: { rel: string; file: string }[];
         effects?: EffectsFile;
         log: (message: string) => void;
     },
@@ -449,6 +520,7 @@ async function bundleOne(
                     ? Buffer.from(`${JSON.stringify(options.identity, null, 2)}\n`, "utf8")
                     : undefined,
                 dlc: options.dlcFiles,
+                extraFiles: [...(options.packed ? [] : options.extraFiles), ...options.looseFiles],
                 effects: options.effects
                     ? Buffer.from(
                           `${JSON.stringify(options.effects)}

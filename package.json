@@ -67,6 +67,7 @@
     "commander": "^14.0.3",
     "decode-ico": "^0.4.1",
     "env-paths": "^4.0.0",
+    "esbuild": "^0.28.2",
     "plist": "^5.1.2",
     "postcss": "^8.5.34",
     "resedit": "^3.1.1",

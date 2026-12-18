@@ -155,6 +155,33 @@ export async function checkIco(path: string): Promise<number> {
     return width;
 }
 
+/** Longest edge of the custom startup screen's native image (the player draws it 1:1). */
+export const SPLASH_IMAGE_MAX_PX = 1024;
+
+/**
+ * The `image` native screen of `--splash`: any PNG of at most 8 MiB and 4096 px per edge, fully
+ * decodable, written to `dest` downscaled (aspect kept) to at most {@link SPLASH_IMAGE_MAX_PX}.
+ * Returns the written size.
+ */
+export async function writeSplashImage(source: string, dest: string): Promise<[number, number]> {
+    const data = await readIconFile(source);
+    if (!data.subarray(0, 8).equals(PNG_SIGNATURE)) throw new IconError("not a PNG file");
+    const image = await decodePng(data);
+    const { width, height } = image.bitmap;
+    if (width < 1 || height < 1 || width > 4096 || height > 4096) {
+        throw new IconError(`${width}x${height} is outside 1..=4096 px`);
+    }
+    const scale = Math.min(1, SPLASH_IMAGE_MAX_PX / Math.max(width, height));
+    if (scale < 1) {
+        image.resize({
+            w: Math.max(1, Math.round(width * scale)),
+            h: Math.max(1, Math.round(height * scale)),
+        });
+    }
+    await writeFile(dest, await image.getBuffer("image/png"));
+    return [image.bitmap.width, image.bitmap.height];
+}
+
 async function resizedPng(image: JimpImage, size: number): Promise<Buffer> {
     const copy = image.clone();
     if (copy.bitmap.width !== size || copy.bitmap.height !== size) {

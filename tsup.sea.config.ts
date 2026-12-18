@@ -1,4 +1,10 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "tsup";
+
+/** The inlined esbuild JS API needs its exact binary (`src/splash.ts`, downloaded at run time). */
+const esbuildVersion: string = JSON.parse(
+    readFileSync(new URL("./node_modules/esbuild/package.json", import.meta.url), "utf8"),
+).version;
 
 /**
  * One self-contained CommonJS script for the Node.js Single Executable Application: a SEA can
@@ -19,6 +25,7 @@ export default defineConfig({
     dts: false,
     clean: true,
     loader: { ".txt": "text", ".tmpl": "text" },
+    define: { __ROVES_ESBUILD_VERSION__: JSON.stringify(esbuildVersion) },
     esbuildPlugins: [
         {
             // `debug` (a transitive dependency) optionally requires supports-color inside a

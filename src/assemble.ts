@@ -61,6 +61,8 @@ export interface AssembleOptions {
     dlc?: { name: string; file: string }[];
     /** `game/roves-effects.json`: the build's CSS effects the player precompiles (`precompileEffects`). */
     effects?: Buffer;
+    /** More loose game files (the splash bundle, without `packed`): path in `game/` -> file. */
+    extraFiles?: { rel: string; file: string }[];
 }
 
 type Source = { file: string; compress?: boolean } | { bytes: Buffer };
@@ -130,6 +132,14 @@ async function writePackage(
                 added.push([`${gameDir}/${rel}`, { file: join(options.contentDir, rel) }]);
             }
         }
+    }
+    for (const { rel, file } of options.extraFiles ?? []) {
+        const dirs = rel.split("/").slice(0, -1);
+        for (let i = 1; i <= dirs.length; i++) {
+            const dir = `${gameDir}/${dirs.slice(0, i).join("/")}`;
+            if (!addedDirs.includes(dir)) addedDirs.push(dir);
+        }
+        added.push([`${gameDir}/${rel}`, { file }]);
     }
     if (options.gameIdentity) added.push([identityFile, { bytes: options.gameIdentity }]);
     if (options.effects) added.push([`${gameDir}/${EFFECTS_FILE}`, { bytes: options.effects }]);

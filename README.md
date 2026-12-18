@@ -56,6 +56,7 @@ roves bundle -c dist --content-layout files            # loose files instead of 
 | `--steam-app-id <id>`       | Writes `steam_appid.txt` next to the executable (development). Requires `--steam`.                                                                              |
 | `--enable-mcp`              | MCP-enabled player. Not with `--steam`.                                                                                                             |
 | `--precompile-effects`      | Writes `game/roves-effects.json` so the Windows player precompiles the game's CSS effects at every launch. Default off; see "Precompiled effects".              |
+| `--splash <file>`           | JS/TS module (`defineSplash` from `@drincs/roves-api/splash`) that controls the startup screen; bundled with its images into `game/roves-splash/`. Player v0.10.1+. See "Custom startup screen". |
 | `--no-mods`                 | Do not load third-party mods (default: the game's `package.json` `roves.mods`, else allowed). DLC still load. See "Mods and DLC".                               |
 | `--dlc <path>`              | Ship an official DLC in `dlc/` next to `game/`: a DLC folder (packed and registered in the project's `roves-dlc.json`) or a registered `.rovesmod`. Repeatable. |
 | `--project-dir <dir>`       | The game's project folder with its `package.json`. Default: the nearest one above the content dir.                                                              |
@@ -112,6 +113,27 @@ before the game draws. It is off by default: the precompilation costs CPU work a
 (about 2.4 s of background work on a cold cache, 0.6 s on a warm one, for the base set alone),
 so enable it only for a game with heavy effects that shows that stall. Without the file the
 player precompiles nothing. macOS and Linux players ignore the file for now.
+
+#### Custom startup screen
+
+`--splash <file>` bundles a JavaScript or TypeScript module written with `defineSplash`
+(`@drincs/roves-api/splash`, 0.13.0 or later, installed in the game project) with
+[esbuild](https://esbuild.github.io/): ESM for Chromium, imported images, fonts and media
+copied as `game/roves-splash/assets/<name>-<hash>.<ext>` (served from `/roves-splash/`). The
+module is first evaluated in Node (`node:vm`, 2 s limit, no DOM) to read `native` (`roves`,
+`background` with a `#rrggbb` colour and `bar`, or `image` with a PNG) and `holdNative`; they
+go to `game/roves-game.json` `splash` (`module`, `mode`, `background`, `image`, `bar`, `hold`).
+For `image` the PNG (at most 8 MiB, scaled to at most 1024 px) is written as
+`game/roves-splash/native.png` and stays a loose file with the archive layout too, because the
+player draws it before its game server starts. Refused: a module whose top-level code uses the
+DOM, an unknown mode, a build that already has a `roves-splash/` folder, a player older than
+v0.10.1, a project without `package.json`. The runtime contract and the context the module
+receives are documented in `@drincs/roves-api` (`splash` module) and the wiki.
+
+esbuild is a dependency of the npm package. The standalone executable cannot embed its native
+binary: on first use it downloads `@esbuild/<platform>-<arch>` of the same version from the npm
+registry, checks the tarball against the registry's SHA-512 integrity and caches the binary in
+`<cache dir>/esbuild/<version>/<platform>-<arch>/` (`ESBUILD_BINARY_PATH`).
 
 #### Packed game content
 

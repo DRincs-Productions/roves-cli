@@ -89,6 +89,8 @@ export interface PackOptions {
     compressionLevel?: number;
     /** Largest asset archive in bytes (default 300 MB). */
     maxArchiveSize?: number;
+    /** More game files (the splash bundle): path in the game -> file on disk. */
+    extraFiles?: { rel: string; file: string }[];
 }
 
 export interface PackedContent {
@@ -165,24 +167,41 @@ function groupName(rel: string): string {
     return folders.map((f) => f.replace(/[^A-Za-z0-9._-]/g, "_") || "_").join("-");
 }
 
-interface Planned {
-    name: string;
-    files: { rel: string; size: number }[];
+interface PlannedFile {
+    rel: string;
+    size: number;
+    /** The file on disk. */
+    path: string;
 }
 
-/** The archives and their files, in write order (code first). Exported for tests. */
-export async function planArchives(contentDir: string, maxArchiveSize: number): Promise<Planned[]> {
+interface Planned {
+    name: string;
+    files: PlannedFile[];
+}
+
+/**
+ * The archives and their files, in write order (code first). `extraFiles` (path in the game ->
+ * file on disk) are packed as if they were in `contentDir`. Exported for tests.
+ */
+export async function planArchives(
+    contentDir: string,
+    maxArchiveSize: number,
+    extraFiles: { rel: string; file: string }[] = [],
+): Promise<Planned[]> {
     const code: Planned = { name: CODE_ARCHIVE, files: [] };
-    const groups = new Map<string, { rel: string; size: number }[]>();
-    for (const rel of await walkDirectory(contentDir)) {
-        if (rel.endsWith("/")) continue;
-        const info = await lstat(join(contentDir, rel));
+    const groups = new Map<string, PlannedFile[]>();
+    const sources = (await walkDirectory(contentDir))
+        .filter((rel) => !rel.endsWith("/"))
+        .map((rel) => ({ rel, path: join(contentDir, rel) }))
+        .concat(extraFiles.map(({ rel, file }) => ({ rel, path: file })));
+    for (const { rel, path } of sources) {
+        const info = await lstat(path);
         if (!info.isFile()) {
             throw new RovesError(
                 `${rel} is not a regular file (symlinks can't be packed; use --content-layout files)`,
             );
         }
-        const file = { rel, size: info.size };
+        const file = { rel, size: info.size, path };
         if (isCodeFile(rel)) {
             code.files.push(file);
             continue;
@@ -200,8 +219,8 @@ export async function planArchives(contentDir: string, maxArchiveSize: number): 
     // The root files first, so they always get root.pack (a folder called "root" gets root~2).
     const ordered = [...groups].sort(([a], [b]) => Number(b === "") - Number(a === ""));
     for (const [group, files] of ordered) {
-        const parts: { rel: string; size: number }[][] = [];
-        let current: { rel: string; size: number }[] = [];
+        const parts: PlannedFile[][] = [];
+        let current: PlannedFile[] = [];
         let size = 0;
         for (const file of files) {
             if (current.length > 0 && size + file.size > maxArchiveSize) {
@@ -234,15 +253,15 @@ export async function packContent(
 ): Promise<PackedContent> {
     const level = validateCompressionLevel(options.compressionLevel ?? DEFAULT_COMPRESSION_LEVEL);
     const maxSize = parseArchiveSize(options.maxArchiveSize ?? DEFAULT_MAX_ARCHIVE_SIZE);
-    const plan = await planArchives(contentDir, maxSize);
+    const plan = await planArchives(contentDir, maxSize, options.extraFiles);
     let fileCount = 0;
     let bytes = 0;
     for (const archive of plan) {
         const writer = new ZipWriter(join(outDir, archive.name));
         try {
-            for (const { rel, size } of archive.files) {
+            for (const { rel, size, path } of archive.files) {
                 const stored = level === 0 || STORED_EXTENSIONS.has(extname(rel).toLowerCase());
-                writer.addFile(join(contentDir, rel), rel, {
+                writer.addFile(path, rel, {
                     mode: S_IFREG | 0o644,
                     mtime: ENTRY_TIME,
                     compressionLevel: stored ? 0 : level,
