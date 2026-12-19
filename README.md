@@ -43,31 +43,31 @@ roves bundle -c dist --compression-level 6 --max-archive-size 500MB   # smaller 
 roves bundle -c dist --content-layout files            # loose files instead of archives
 ```
 
-| Option                      | Description                                                                                                                                                     |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-c, --content-dir <dir>`   | Built web game with `index.html` at its root (required).                                                                                                        |
-| `-p, --platform <platform>` | `windows`, `macos`, `linux`; repeatable or comma separated. Default: host.                                                                                      |
-| `--content-layout <layout>` | `archive` (default with player v0.9.1+) or `files` (loose copy). See "Packed game content".                                                                     |
-| `--compression-level <0-9>` | Archive compression: `0` (default, stored: fastest in game) to `9` (smallest download). Media are always stored.                                                |
-| `--max-archive-size <size>` | Largest asset archive, e.g. `300MB` (default), `1GiB`; bigger folders are split. At least `1MB`.                                                                |
-| `--icon-png <file>`         | Square PNG project icon (16-2048 px, at most 8 MiB). Default: `<content-dir>/icon.png`.                                                                         |
-| `--icon-ico <file>`         | `.ico` for `play.exe`. Default: generated from the PNG, else `icon.ico`/`favicon.ico`.                                                                          |
-| `--steam`                   | Steam variant (Steamworks redistributable next to the executable).                                                                                              |
-| `--steam-app-id <id>`       | Writes `steam_appid.txt` next to the executable (development). Requires `--steam`.                                                                              |
-| `--enable-mcp`              | MCP-enabled player. Not with `--steam`.                                                                                                             |
-| `--precompile-effects`      | Writes `game/roves-effects.json` so the Windows player precompiles the game's CSS effects at every launch. Default off; see "Precompiled effects".              |
+| Option                      | Description                                                                                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `-c, --content-dir <dir>`   | Built web game with `index.html` at its root (required).                                                                                                                                         |
+| `-p, --platform <platform>` | `windows`, `macos`, `linux`; repeatable or comma separated. Default: host.                                                                                                                       |
+| `--content-layout <layout>` | `archive` (default with player v0.9.1+) or `files` (loose copy). See "Packed game content".                                                                                                      |
+| `--compression-level <0-9>` | Archive compression: `0` (default, stored: fastest in game) to `9` (smallest download). Media are always stored.                                                                                 |
+| `--max-archive-size <size>` | Largest asset archive, e.g. `300MB` (default), `1GiB`; bigger folders are split. At least `1MB`.                                                                                                 |
+| `--icon-png <file>`         | Square PNG project icon (16-2048 px, at most 8 MiB). Default: `<content-dir>/icon.png`.                                                                                                          |
+| `--icon-ico <file>`         | `.ico` for `play.exe`. Default: generated from the PNG, else `icon.ico`/`favicon.ico`.                                                                                                           |
+| `--steam`                   | Steam variant (Steamworks redistributable next to the executable).                                                                                                                               |
+| `--steam-app-id <id>`       | Writes `steam_appid.txt` next to the executable (development). Requires `--steam`.                                                                                                               |
+| `--enable-mcp`              | MCP-enabled player. Not with `--steam`.                                                                                                                                                          |
+| `--precompile-effects`      | Writes `game/roves-effects.json` so the Windows player precompiles the game's CSS effects at every launch. Default off; see "Precompiled effects".                                               |
 | `--splash <file>`           | JS/TS module (`defineSplash` from `@drincs/roves-api/splash`) that controls the startup screen; bundled with its images into `game/roves-splash/`. Player v0.10.1+. See "Custom startup screen". |
-| `--no-mods`                 | Do not load third-party mods (default: the game's `package.json` `roves.mods`, else allowed). DLC still load. See "Mods and DLC".                               |
-| `--dlc <path>`              | Ship an official DLC in `dlc/` next to `game/`: a DLC folder (packed and registered in the project's `roves-dlc.json`) or a registered `.rovesmod`. Repeatable. |
-| `--project-dir <dir>`       | The game's project folder with its `package.json`. Default: the nearest one above the content dir.                                                              |
-| `-n, --name <name>`         | Zip/folder base name (default `roves-game`).                                                                                                                    |
-| `-o, --out-dir <dir>`       | Output directory (default `.`).                                                                                                                                 |
-| `--no-extract`              | Only the zip, no unzipped folder.                                                                                                                               |
-| `--shell-version <tag>`     | Engine release of the player (default: pinned, see below).                                                                                                      |
-| `--shell-zip <file>`        | Local player zip instead of a download (one platform).                                                                                                          |
-| `--no-cache` / `--refresh`  | Skip the cache / re-download.                                                                                                                                   |
-| `--json`                    | JSON results on stdout.                                                                                                                                         |
-| `--progress <format>`       | `plain` (default; download percentages on a terminal) or `json`: one `{"type":"progress","platform","stage","fraction"}` line per event on stderr, for tools.   |
+| `--no-mods`                 | Do not load third-party mods (default: the game's `package.json` `roves.mods`, else allowed). DLC still load. See "Mods and DLC".                                                                |
+| `--dlc <path>`              | Ship an official DLC in `dlc/` next to `game/`: a DLC folder (packed and registered in the project's `roves-dlc.json`) or a registered `.rovesmod`. Repeatable.                                  |
+| `--project-dir <dir>`       | The game's project folder with its `package.json`. Default: the nearest one above the content dir.                                                                                               |
+| `-n, --name <name>`         | Zip/folder base name (default `roves-game`).                                                                                                                                                     |
+| `-o, --out-dir <dir>`       | Output directory (default `.`).                                                                                                                                                                  |
+| `--no-extract`              | Only the zip, no unzipped folder.                                                                                                                                                                |
+| `--shell-version <tag>`     | Engine release of the player (default: pinned, see below).                                                                                                                                       |
+| `--shell-zip <file>`        | Local player zip instead of a download (one platform).                                                                                                                                           |
+| `--no-cache` / `--refresh`  | Skip the cache / re-download.                                                                                                                                                                    |
+| `--json`                    | JSON results on stdout.                                                                                                                                                                          |
+| `--progress <format>`       | `plain` (default; download percentages on a terminal) or `json`: one `{"type":"progress","platform","stage","fraction"}` line per event on stderr, for tools.                                    |
 
 Outputs: one platform gives `<name>.zip` (one `<name>/` folder inside, or `<name>.app/` at the
 root on macOS) and the unzipped `<name>/` (`<name>.app`); several platforms give
