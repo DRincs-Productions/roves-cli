@@ -109,8 +109,8 @@ The first time a game draws a new combination of heavy CSS effects (blurs, `back
 shadows, gradients, masks, blend modes), the GPU compiles the pipelines it needs and a frame
 can stall. `--precompile-effects` writes `game/roves-effects.json`, the effects found in the
 build's stylesheets, and the Windows player hands them to the GPU to compile at every launch,
-before the game draws. It is off by default: the precompilation costs CPU work at every launch
-(about 2.4 s of background work on a cold cache, 0.6 s on a warm one, for the base set alone),
+before the game draws. It is off by default: the precompilation costs CPU work at every launch,
+more with more distinct effects and most at the first launch after an install,
 so enable it only for a game with heavy effects that shows that stall. Without the file the
 player precompiles nothing. macOS and Linux players ignore the file for now.
 
