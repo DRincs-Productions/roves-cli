@@ -305,7 +305,7 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
                 return;
             }
             for (const file of files) deps.stdout(`${file.path}: ${file.codecs.join(", ")}\n`);
-            if (files.length) log(`${MP4_ADVICE}. ffmpeg: ${ffmpeg ?? "not found"}`);
+            if (files.length) log(`${MP4_ADVICE}\nffmpeg: ${ffmpeg ?? "not found"}`);
             else log("no MP4 file the desktop player cannot play");
         });
 

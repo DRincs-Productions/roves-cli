@@ -140,7 +140,7 @@ export function describeUnplayableMedia(media: UnplayableMedia[]): string {
 }
 
 export const MP4_ADVICE =
-    "MP4 is not recommended for games: convert the media when you build the game, for example with AssetPack (https://pixijs.io/assetpack/), to WebM video and Ogg or MP3 audio";
+    "Better not to use MP4 in games: converting here slows down every packaging and loses quality, and the files do not play while you test in the player. Let your build tool convert the media automatically, already during development, to WebM video and Ogg or MP3 audio: for example AssetPack (https://pixijs.io/assetpack/), ready-made setup in https://roves.pixi-vn.com/docs/roves-cef#mp4-files";
 
 const binaryPath = (cacheDir: string) =>
     join(
