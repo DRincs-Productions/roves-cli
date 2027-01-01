@@ -56,7 +56,7 @@ roves bundle -c dist --content-layout files            # loose files instead of 
 | `--steam-app-id <id>`       | Writes `steam_appid.txt` next to the executable (development). Requires `--steam`.                                                                                                               |
 | `--enable-mcp`              | MCP-enabled player. Not with `--steam`.                                                                                                                                                          |
 | `--precompile-effects`      | Writes `game/roves-effects.json` so the Windows player precompiles the game's CSS effects at every launch. Default off; see "Precompiled effects".                                               |
-| `--no-splash`               | Ignore the custom startup screen of the game's `package.json`. |
+| `--no-splash`               | Ignore the custom startup screen of the game's `package.json`.                                                                                                                                   |
 | `--splash <file>`           | JS/TS module (`defineSplash` from `@drincs/roves-api/splash`) that controls the startup screen; bundled with its images into `game/roves-splash/`. Player v0.10.1+. See "Custom startup screen". |
 | `--no-mods`                 | Do not load third-party mods (default: the game's `package.json` `roves.mods`, else allowed). DLC still load. See "Mods and DLC".                                                                |
 | `--dlc <path>`              | Ship an official DLC in `dlc/` next to `game/`: a DLC folder (packed and registered in the project's `roves-dlc.json`) or a registered `.rovesmod`. Repeatable.                                  |
