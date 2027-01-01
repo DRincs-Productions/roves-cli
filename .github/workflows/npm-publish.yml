@@ -11,12 +11,18 @@ on:
   push:
     tags:
       - 'v*'
+    # `git push origin main:refs/heads/release-retry/vX.Y.Z` builds and uploads only the macOS
+    # standalone executable of the published vX.Y.Z, from its tag (GitHub sometimes has no macOS
+    # runner); delete the branch afterwards.
+    branches:
+      - 'release-retry/v*'
 
 run-name: ${{ github.workflow }} for ${{ github.ref_name }} by @${{ github.actor }}
 
 jobs:
   test:
     name: Test supported Node.js versions
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -65,15 +71,21 @@ jobs:
   standalone:
     name: Standalone executable (${{ matrix.os }})
     needs: create-release
+    if: ${{ !cancelled() && (github.ref_type == 'branch' || needs.create-release.result == 'success') }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: ${{ fromJSON(github.ref_type == 'branch' && '["macos-latest"]' || '["windows-latest","macos-latest","ubuntu-latest"]') }}
     steps:
+      - name: Resolve the release tag
+        shell: bash
+        run: echo "TAG=${GITHUB_REF_NAME#release-retry/}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -86,6 +98,6 @@ jobs:
         run: |
           set -euo pipefail
           exe="$(ls dist-sea/roves-*-*)"
-          test "$("$exe" --version)" = "${GITHUB_REF_NAME#v}"
+          test "$("$exe" --version)" = "${TAG#v}"
           "$exe" bundle --help > /dev/null
-          gh release upload "$GITHUB_REF_NAME" "$exe" --clobber
+          gh release upload "$TAG" "$exe" --clobber
