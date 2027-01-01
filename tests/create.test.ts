@@ -87,7 +87,7 @@ describe("roves mod create", () => {
                 vite: "^8.0.0",
             },
             roves: { game: { name: "mygame", version: "^1.5.2" } },
-            scripts: { start: "roves mod dev --game ../out/roves-game", build: "tsup" },
+            scripts: { start: "roves mod dev --game ../out/mygame", build: "tsup" },
         });
         expect(pkg.roves.kind).toBeUndefined();
         const tsup = await readFile(join(result.dir, "tsup.config.ts"), "utf8");

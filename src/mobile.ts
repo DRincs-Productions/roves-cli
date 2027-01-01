@@ -9,8 +9,8 @@
 import { cp, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { ENGINE_REPOSITORY, MOBILE_ENGINE_VERSION, validateName } from "./constants";
-import { DEFAULT_NAME } from "./desktop";
+import { ENGINE_REPOSITORY, MOBILE_ENGINE_VERSION } from "./constants";
+import { packageName } from "./mods";
 import { defaultCacheDir } from "./download";
 import { RovesError } from "./errors";
 import {
@@ -39,7 +39,7 @@ export const ANDROID_ORIENTATIONS = [
 interface CommonMobileOptions {
     /** The built web game, with `index.html` at its root. */
     contentDir: string;
-    /** Base name of the output folder and zip (default `roves-game`). */
+    /** Base name of the output folder and zip (default: the game's `package.json` name). */
     name?: string;
     /** Where the folder and the zip are written (default: the current directory). */
     outDir?: string;
@@ -247,7 +247,7 @@ async function checkContent(contentDir: string): Promise<void> {
 /** Option checks of `roves android` (roves-action's "Validate inputs"); returns warnings. */
 export async function validateAndroidOptions(options: AndroidOptions): Promise<string[]> {
     await checkContent(options.contentDir);
-    validateName(options.name ?? DEFAULT_NAME);
+    await packageName(options.name, options.contentDir);
     const warnings: string[] = [];
     if (
         options.orientation &&
@@ -287,7 +287,7 @@ export async function validateAndroidOptions(options: AndroidOptions): Promise<s
 /** Option checks of `roves ios`; returns warnings. */
 export async function validateIosOptions(options: IosOptions): Promise<string[]> {
     await checkContent(options.contentDir);
-    validateName(options.name ?? DEFAULT_NAME);
+    await packageName(options.name, options.contentDir);
     const host = options.host ?? process.platform;
     if (host !== "darwin") {
         throw new RovesError(
@@ -385,7 +385,7 @@ async function prepareOutput(options: CommonMobileOptions): Promise<{
     output: string;
     contentDir: string;
 }> {
-    const name = validateName(options.name ?? DEFAULT_NAME);
+    const name = await packageName(options.name, options.contentDir);
     const outDir = resolve(options.outDir ?? ".");
     await mkdir(outDir, { recursive: true });
     const output = join(outDir, name);

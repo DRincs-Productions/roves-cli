@@ -113,7 +113,7 @@ describe("--splash", () => {
                 ...options,
             });
             const zip = await readZip(result?.archivePath as string);
-            return JSON.parse((zip.get("roves-game/game/roves-game.json")?.bytes ?? "").toString())
+            return JSON.parse((zip.get("mygame/game/roves-game.json")?.bytes ?? "").toString())
                 .splash;
         };
         expect(await bundle("./src/splash.ts")).toMatchObject({ module: "roves-splash/splash.js" });
@@ -139,7 +139,7 @@ describe("--splash", () => {
             });
             const zip = await readZip(result?.archivePath as string);
             const identity = JSON.parse(
-                (zip.get("roves-game/game/roves-game.json")?.bytes ?? "").toString(),
+                (zip.get("mygame/game/roves-game.json")?.bytes ?? "").toString(),
             );
             expect(identity.splash).toEqual({
                 module: "roves-splash/splash.js",
@@ -152,9 +152,9 @@ describe("--splash", () => {
                 hold: true,
             });
             const names = fileNames(zip);
-            expect(names).toContain("roves-game/game/roves-splash/native.png");
+            expect(names).toContain("mygame/game/roves-splash/native.png");
             if (layout === "files") {
-                const module = zip.get("roves-game/game/roves-splash/splash.js")?.bytes.toString();
+                const module = zip.get("mygame/game/roves-splash/splash.js")?.bytes.toString();
                 expect(module).toMatch(/\/roves-splash\/assets\/studio-[A-Z0-9]+\.png/);
                 expect(module).toContain("ran");
                 expect(
@@ -164,10 +164,10 @@ describe("--splash", () => {
                 // Packed: the bundle is in the archives; only the native image stays loose.
                 expect(
                     names.filter(
-                        (n) => n.startsWith("roves-game/game/roves-splash/") && !n.endsWith("/"),
+                        (n) => n.startsWith("mygame/game/roves-splash/") && !n.endsWith("/"),
                     ),
-                ).toEqual(["roves-game/game/roves-splash/native.png"]);
-                expect(names).toContain("roves-game/game/code.pack");
+                ).toEqual(["mygame/game/roves-splash/native.png"]);
+                expect(names).toContain("mygame/game/code.pack");
             }
         }
     });

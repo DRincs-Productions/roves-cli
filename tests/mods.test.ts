@@ -9,6 +9,7 @@ import {
     detectSharedLibraries,
     findPackagedGame,
     initMod,
+    packageName,
     packMod,
     readGameIdentity,
     validPackageName,
@@ -56,6 +57,17 @@ const dlcManifest = (version = "1.0.0") => ({
     name: "chapter-6",
     version,
     roves: { kind: "dlc", game: { name: "mygame", version: "^1.5.0" } },
+});
+
+describe("packageName", () => {
+    it("is the given name, else the package.json name without its scope, else roves-game", async () => {
+        const root = await tempDir();
+        await write(root, "package.json", json({ name: "@studio/my-game", version: "1.0.0" }));
+        expect(await packageName(undefined, join(root, "dist"))).toBe("my-game");
+        expect(await packageName("Other", join(root, "dist"))).toBe("Other");
+        await write(root, "package.json", json({ name: "a:b" }));
+        expect(await packageName(undefined, join(root, "dist"))).toBe("roves-game");
+    });
 });
 
 describe("names", () => {
@@ -158,7 +170,7 @@ describe("bundle with mods and DLC", () => {
             prepare: false,
         });
         const zip = await readZip(result?.archivePath as string);
-        const sums = text(zip, "roves-game/SHA256SUMS.txt");
+        const sums = text(zip, "mygame/SHA256SUMS.txt");
         expect(sums).toContain("  game/roves-game.json\r\n");
         expect(sums).toContain("  dlc/chapter-6.rovesmod\r\n");
 
@@ -227,7 +239,7 @@ describe("bundle with mods and DLC", () => {
         });
         expect(none?.mods).toBeNull();
         expect(none?.warnings.join("\n")).toContain("no mod or DLC support");
-        const identity = join(tmp, "out3", "roves-game", "game", "roves-game.json");
+        const identity = join(tmp, "out3", "mygame", "game", "roves-game.json");
         expect(await stat(identity).catch(() => null)).toBeNull();
     });
 });
@@ -325,7 +337,7 @@ describe("shared libraries", () => {
             outDir: join(tmp, "out"),
         });
         const identity = JSON.parse(
-            await readFile(join(tmp, "out", "roves-game", "game", "roves-game.json"), "utf8"),
+            await readFile(join(tmp, "out", "mygame", "game", "roves-game.json"), "utf8"),
         );
         expect(identity.shared).toEqual({
             "pixi.js": { version: "8.19.0", file: "assets/pixi.js-DHJl7f-w.js", default: false },

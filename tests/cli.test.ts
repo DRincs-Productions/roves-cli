@@ -223,7 +223,7 @@ describe("command line", () => {
         expect(JSON.parse(out.join(""))).toEqual([]);
     });
 
-    it("defaults to the host platform, the pinned version and roves-game", async () => {
+    it("defaults to the host platform, the pinned version and the game's own name", async () => {
         let received: Parameters<typeof bundleDesktop>[0] | undefined;
         const { deps } = capture({
             bundleDesktop: async (options) => {
@@ -235,7 +235,7 @@ describe("command line", () => {
         expect(received).toMatchObject({
             platforms: [hostPlatform()],
             shellVersion: PINNED_SHELL_VERSION,
-            name: "roves-game",
+            name: undefined,
             outDir: ".",
             extract: true,
             noCache: false,

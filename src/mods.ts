@@ -14,6 +14,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import semver from "semver";
 import { glob } from "tinyglobby";
 import { macosBundleNames } from "./base";
+import { validateName } from "./constants";
 import { STORED_EXTENSIONS } from "./content";
 import { RovesError } from "./errors";
 import type { GameSplash } from "./splash";
@@ -43,6 +44,9 @@ export type AddonKind = "mod" | "dlc";
 
 /** id -> version -> SHA-256 (lowercase hex) of the `.rovesmod` file. */
 export type DlcRegistry = Record<string, Record<string, string>>;
+
+/** Name of the package when the game has no usable `package.json` name. */
+export const DEFAULT_NAME = "roves-game";
 
 /** `game/roves-game.json`: what the player checks add-ons against. */
 export interface GameIdentity {
@@ -220,6 +224,26 @@ export async function findProjectDir(start: string): Promise<string | undefined>
         const parent = dirname(dir);
         if (parent === dir) return undefined;
         dir = parent;
+    }
+}
+
+/**
+ * The package's base name: `name`, else the one in the game's `package.json` without its scope,
+ * else {@link DEFAULT_NAME}.
+ */
+export async function packageName(
+    name: string | undefined,
+    contentDir: string,
+    projectDir?: string,
+): Promise<string> {
+    if (name !== undefined) return validateName(name);
+    const dir = projectDir ?? (await findProjectDir(resolve(contentDir)));
+    if (!dir) return DEFAULT_NAME;
+    try {
+        const json = JSON.parse(await readFile(join(dir, ADDON_MANIFEST), "utf8"));
+        return validateName(json.name.split("/").pop());
+    } catch {
+        return DEFAULT_NAME;
     }
 }
 

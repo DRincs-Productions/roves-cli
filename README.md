@@ -33,7 +33,7 @@ then:
 ### `roves bundle` (desktop)
 
 ```bash
-roves bundle -c dist                                   # host platform -> ./roves-game.zip + ./roves-game/
+roves bundle -c dist                                   # host platform -> ./my-game.zip + ./my-game/
 roves bundle -c dist -p windows,macos,linux -n my-game -o release   # release/my-game_<platform>.zip
 roves bundle -c dist --steam --steam-app-id 480        # Steam variant + steam_appid.txt
 roves bundle -c dist --enable-mcp -n my-game_mcp       # MCP-enabled desktop package for testing or release
@@ -61,7 +61,7 @@ roves bundle -c dist --content-layout files            # loose files instead of 
 | `--no-mods`                 | Do not load third-party mods (default: the game's `package.json` `roves.mods`, else allowed). DLC still load. See "Mods and DLC".                                                                |
 | `--dlc <path>`              | Ship an official DLC in `dlc/` next to `game/`: a DLC folder (packed and registered in the project's `roves-dlc.json`) or a registered `.rovesmod`. Repeatable.                                  |
 | `--project-dir <dir>`       | The game's project folder with its `package.json`. Default: the nearest one above the content dir.                                                                                               |
-| `-n, --name <name>`         | Zip/folder base name (default `roves-game`).                                                                                                                                                     |
+| `-n, --name <name>`         | Zip/folder base name (default: the `name` in the game's `package.json`, without its scope; else `roves-game`).                                                                                   |
 | `-o, --out-dir <dir>`       | Output directory (default `.`).                                                                                                                                                                  |
 | `--no-extract`              | Only the zip, no unzipped folder.                                                                                                                                                                |
 | `--shell-version <tag>`     | Engine release of the player (default: pinned, see below).                                                                                                                                       |

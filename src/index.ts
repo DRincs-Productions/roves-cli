@@ -44,7 +44,6 @@ export {
 export {
     type BundleDesktopOptions,
     bundleDesktop,
-    DEFAULT_NAME,
     type DesktopBundleResult,
     type DesktopStage,
     type InstallGameOptions,
@@ -164,6 +163,7 @@ export {
     devMod,
     findGameProject,
     findPackagedGame,
+    DEFAULT_NAME,
     findProjectDir,
     GAME_IDENTITY_FILE,
     type GameIdentity,
@@ -178,6 +178,7 @@ export {
     packMod,
     parseAddonManifest,
     readDlcRegistry,
+    packageName,
     readGameIdentity,
     recognizedDlc,
     registerDlc,

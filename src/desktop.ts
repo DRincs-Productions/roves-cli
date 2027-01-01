@@ -14,7 +14,6 @@ import {
     type DesktopPlatform,
     hostPlatform,
     PINNED_SHELL_VERSION,
-    validateName,
     validateShellVersion,
     validateSteamAppId,
 } from "./constants";
@@ -46,6 +45,7 @@ import {
     type PackagedGame,
     packMod,
     readDlcRegistry,
+    packageName,
     readGameIdentity,
     recognizedDlc,
     scratchDir,
@@ -56,8 +56,6 @@ import { extractZip } from "./zip";
 
 /** First player that runs a custom startup screen (`splash`). */
 export const SPLASH_MIN_SHELL = "v0.10.1";
-
-export const DEFAULT_NAME = "roves-game";
 
 /** Stages of one platform's packaging, in order. */
 export type DesktopStage = "downloading" | "assembling" | "extracting" | "done";
@@ -83,7 +81,7 @@ export interface BundleDesktopOptions {
      * effects (blurs, shadows, blend modes); the precompilation costs CPU at every launch.
      */
     precompileEffects?: boolean;
-    /** Base name of the zip and of the folder inside it (default `roves-game`). */
+    /** Base name of the zip and of the folder inside it (default: the game's `package.json` name). */
     name?: string;
     /**
      * `archive` (default from player v0.9.1): `game/` holds a few archives and
@@ -178,7 +176,7 @@ export async function validateDesktopOptions(options: BundleDesktopOptions): Pro
     warnings: string[];
 }> {
     const platforms = options.platforms?.length ? options.platforms : [hostPlatform()];
-    const name = validateName(options.name ?? DEFAULT_NAME);
+    const name = await packageName(options.name, options.contentDir, options.projectDir);
     const versionSpec = validateShellVersion(options.shellVersion ?? PINNED_SHELL_VERSION);
     if (options.steam && options.enableMcp) {
         throw new RovesError(

@@ -16,7 +16,7 @@ import {
     validateShellVersion,
 } from "./constants";
 import { DEFAULT_COMPRESSION_LEVEL, parseArchiveSize, validateCompressionLevel } from "./content";
-import { bundleDesktop, DEFAULT_NAME } from "./desktop";
+import { bundleDesktop } from "./desktop";
 import { type DownloadProgress, defaultCacheDir, ensureShellAsset } from "./download";
 import { RovesError } from "./errors";
 import { ANDROID_ORIENTATIONS, buildAndroid, buildIos } from "./mobile";
@@ -156,8 +156,7 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
         )
         .option(
             "-n, --name <name>",
-            "base name of the zip and of the folder inside it (<name>.app on macOS)",
-            DEFAULT_NAME,
+            "base name of the zip and of the folder inside it, <name>.app on macOS (default: the name in the game's package.json)",
         )
         .option("--no-mods", "do not load third-party mods (DLC still load)")
         .option(
@@ -314,7 +313,10 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
             "--no-bootstrap",
             "skip `mach bootstrap` (you provisioned its dependencies yourself)",
         )
-        .option("-n, --name <name>", "name of the output folder and zip", DEFAULT_NAME)
+        .option(
+            "-n, --name <name>",
+            "name of the output folder and zip (default: the name in the game's package.json)",
+        )
         .option("-o, --out-dir <dir>", "where the folder and zip are written", ".")
         .option(
             "--engine-dir <dir>",
@@ -388,7 +390,10 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
                 "ROVES_IOS_TEAM_ID",
             ),
         )
-        .option("-n, --name <name>", "name of the output folder and zip", DEFAULT_NAME)
+        .option(
+            "-n, --name <name>",
+            "name of the output folder and zip (default: the name in the game's package.json)",
+        )
         .option("-o, --out-dir <dir>", "where the folder and zip are written", ".")
         .option(
             "--engine-dir <dir>",
