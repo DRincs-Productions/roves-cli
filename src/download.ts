@@ -51,7 +51,7 @@ class HttpError extends Error {
     }
 }
 
-async function downloadFile(
+export async function downloadFile(
     url: string,
     dest: string,
     onProgress?: (progress: DownloadProgress) => void,

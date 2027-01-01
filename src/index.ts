@@ -71,6 +71,14 @@ export {
     shellCachePath,
 } from "./download";
 export {
+    describeUnplayableMedia,
+    ffmpegDownloadSize,
+    findFfmpeg,
+    findUnplayableMedia,
+    installFfmpeg,
+    type UnplayableMedia,
+} from "./media";
+export {
     CONTENT_FORMAT,
     CONTENT_LAYOUTS,
     CONTENT_MANIFEST,

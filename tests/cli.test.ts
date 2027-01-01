@@ -223,6 +223,28 @@ describe("command line", () => {
         expect(JSON.parse(out.join(""))).toEqual([]);
     });
 
+    it("asks for ffmpeg only on a terminal, and never with --install-ffmpeg", async () => {
+        const received: Parameters<typeof bundleDesktop>[0][] = [];
+        const run = async (interactive: boolean, ...extra: string[]) => {
+            const { deps } = capture({
+                isInteractive: () => interactive,
+                bundleDesktop: async (options) => {
+                    received.push(options);
+                    return [];
+                },
+            });
+            await runCli(argv("bundle", "-c", "dist", ...extra), deps);
+            return received.at(-1)?.installFfmpeg;
+        };
+        expect(await run(true)).toBeTypeOf("function");
+        expect(await run(true, "--json")).toBe(false);
+        expect(await run(false)).toBe(false);
+        expect(await run(false, "--install-ffmpeg")).toBe(true);
+        expect(received.at(-1)?.convertMp4).toBe(true);
+        await run(false, "--no-convert-mp4");
+        expect(received.at(-1)?.convertMp4).toBe(false);
+    });
+
     it("defaults to the host platform, the pinned version and the game's own name", async () => {
         let received: Parameters<typeof bundleDesktop>[0] | undefined;
         const { deps } = capture({

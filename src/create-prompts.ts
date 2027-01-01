@@ -20,6 +20,7 @@ import {
     readGameForAddon,
 } from "./create";
 import { RovesError } from "./errors";
+import { ffmpegDownloadSize } from "./media";
 import { type AddonKind, isSingleInstanceLibrary, validPackageName } from "./mods";
 
 function answer<T>(value: T): Exclude<T, symbol> {
@@ -28,6 +29,16 @@ function answer<T>(value: T): Exclude<T, symbol> {
         throw new RovesError("cancelled");
     }
     return value as Exclude<T, symbol>;
+}
+
+/** `roves bundle` found MP4 files to convert and no ffmpeg. */
+export async function askInstallFfmpeg(): Promise<boolean> {
+    const size = Math.round((ffmpegDownloadSize() ?? 0) / 1e6);
+    return answer(
+        await confirm({
+            message: `Converting them needs ffmpeg, which is not installed. Download it now (${size} MB, kept in the roves cache)?`,
+        }),
+    );
 }
 
 /** A package name from a display name: lowercase, URL-safe. */

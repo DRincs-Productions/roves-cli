@@ -19,9 +19,10 @@ import { DEFAULT_COMPRESSION_LEVEL, parseArchiveSize, validateCompressionLevel }
 import { bundleDesktop } from "./desktop";
 import { type DownloadProgress, defaultCacheDir, ensureShellAsset } from "./download";
 import { RovesError } from "./errors";
+import { ffmpegDownloadSize, findFfmpeg, findUnplayableMedia, MP4_ADVICE } from "./media";
 import { ANDROID_ORIENTATIONS, buildAndroid, buildIos } from "./mobile";
 import { type CreateModOptions, createMod } from "./create";
-import { askCreateOptions } from "./create-prompts";
+import { askCreateOptions, askInstallFfmpeg } from "./create-prompts";
 import { checkMod, devMod, initMod, packMod } from "./mods";
 
 /** The API functions the commands call; replaceable in tests. */
@@ -34,6 +35,7 @@ export interface CliDependencies {
     createMod: typeof createMod;
     askCreateOptions: typeof askCreateOptions;
     isInteractive: () => boolean;
+    askInstallFfmpeg: typeof askInstallFfmpeg;
     checkMod: typeof checkMod;
     devMod: typeof devMod;
     initMod: typeof initMod;
@@ -50,6 +52,7 @@ const defaultDependencies: CliDependencies = {
     createMod,
     askCreateOptions,
     isInteractive: () => Boolean(process.stdin.isTTY && process.stdout.isTTY),
+    askInstallFfmpeg,
     checkMod,
     devMod,
     initMod,
@@ -158,6 +161,14 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
             "-n, --name <name>",
             "base name of the zip and of the folder inside it, <name>.app on macOS (default: the name in the game's package.json)",
         )
+        .option(
+            "--no-convert-mp4",
+            "leave the MP4 files the player cannot play (H.264, HEVC, AAC) as they are, instead of converting them in the package",
+        )
+        .option(
+            "--install-ffmpeg",
+            "when that conversion needs ffmpeg and there is none, download it into the cache without asking",
+        )
         .option("--no-mods", "do not load third-party mods (DLC still load)")
         .option(
             "--dlc <path>",
@@ -210,6 +221,11 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
                         : progressLogger(deps.stderr, `${platform}: download`),
                 ]),
             );
+            const convertProgress = jsonDownloadProgress((fraction) =>
+                platforms.forEach((platform) => {
+                    event({ platform, stage: "converting", fraction });
+                }),
+            );
             const results = await deps.bundleDesktop({
                 contentDir: options.contentDir,
                 platforms,
@@ -233,6 +249,13 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
                 projectDir: options.projectDir,
                 dlc: options.dlc,
                 splash: options.splash,
+                convertMp4: options.convertMp4,
+                installFfmpeg:
+                    options.installFfmpeg ||
+                    (deps.isInteractive() && !options.json ? deps.askInstallFfmpeg : false),
+                onConvert: jsonProgress
+                    ? (fraction) => convertProgress({ received: fraction, total: 1 })
+                    : undefined,
                 outDir: options.outDir,
                 extract: options.extract,
                 shellVersion: validateShellVersion(options.shellVersion),
@@ -264,6 +287,26 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
                     ].join("\n"),
                 );
             }
+        });
+
+    program
+        .command("check-media")
+        .description(
+            "list the MP4 files the desktop player cannot play (bundle converts them) and whether the ffmpeg that needs is there",
+        )
+        .requiredOption("-c, --content-dir <dir>", "your built web game")
+        .option("--json", "print the result as JSON")
+        .action(async (options) => {
+            const files = await findUnplayableMedia(options.contentDir);
+            const ffmpeg = (await findFfmpeg(defaultCacheDir())) ?? null;
+            if (options.json) {
+                const downloadSize = ffmpegDownloadSize() ?? null;
+                deps.stdout(`${JSON.stringify({ files, ffmpeg, downloadSize }, null, 2)}\n`);
+                return;
+            }
+            for (const file of files) deps.stdout(`${file.path}: ${file.codecs.join(", ")}\n`);
+            if (files.length) log(`${MP4_ADVICE}. ffmpeg: ${ffmpeg ?? "not found"}`);
+            else log("no MP4 file the desktop player cannot play");
         });
 
     program

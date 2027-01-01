@@ -28,7 +28,12 @@ import {
     shellReadsPackedContent,
     validateCompressionLevel,
 } from "./content";
-import { type DownloadProgress, ensureShellAsset, resolveShellVersion } from "./download";
+import {
+    defaultCacheDir,
+    type DownloadProgress,
+    ensureShellAsset,
+    resolveShellVersion,
+} from "./download";
 import { EFFECTS_FILE, type EffectsFile, extractEffects } from "./effects";
 import { RovesError } from "./errors";
 import { resolveProjectIcon } from "./icon";
@@ -51,6 +56,14 @@ import {
     scratchDir,
     shellLoadsMods,
 } from "./mods";
+import {
+    convertMedia,
+    describeUnplayableMedia,
+    findFfmpeg,
+    findUnplayableMedia,
+    installFfmpeg,
+    MP4_ADVICE,
+} from "./media";
 import { buildSplash, checkSplashFree } from "./splash";
 import { extractZip } from "./zip";
 
@@ -58,7 +71,7 @@ import { extractZip } from "./zip";
 export const SPLASH_MIN_SHELL = "v0.10.1";
 
 /** Stages of one platform's packaging, in order. */
-export type DesktopStage = "downloading" | "assembling" | "extracting" | "done";
+export type DesktopStage = "converting" | "downloading" | "assembling" | "extracting" | "done";
 
 export interface BundleDesktopOptions {
     /** The built web game, with `index.html` at its root. */
@@ -134,6 +147,19 @@ export interface BundleDesktopOptions {
      * `roves.splash`; `false` ignores it.
      */
     splash?: string | false;
+    /**
+     * Convert the MP4 files the player cannot play (H.264, HEVC, AAC) to VP9 and Opus, in the
+     * package only and with the same names (default true). Needs ffmpeg, see `installFfmpeg`.
+     */
+    convertMp4?: boolean;
+    /**
+     * What to do when that needs ffmpeg and there is none: download it into the cache (`true`, or
+     * a function that resolves to `true`), or leave the files as they are, with a warning
+     * (default).
+     */
+    installFfmpeg?: boolean | (() => Promise<boolean>);
+    /** Progress of the MP4 conversion, 0 to 1. */
+    onConvert?: (fraction: number) => void;
 }
 
 export interface DesktopBundleResult {
@@ -258,6 +284,24 @@ export async function bundleDesktop(options: BundleDesktopOptions): Promise<Desk
     const addons = await prepareAddons(options, contentDir, shellVersion, log);
     for (const warning of addons.warnings) log(warning);
     valid.warnings.push(...addons.warnings);
+    const scratch = options.noCache ? await mkdtemp(join(tmpdir(), "roves-media-")) : undefined;
+    const cleanup = async () => {
+        if (scratch) await rm(scratch, { recursive: true, force: true });
+        await addons.cleanup();
+    };
+    try {
+        const media = await prepareMedia(
+            options,
+            contentDir,
+            scratch ?? options.cacheDir ?? defaultCacheDir(),
+            log,
+        );
+        addons.extra.push(...media.files);
+        valid.warnings.push(...media.warnings);
+    } catch (error) {
+        await cleanup();
+        throw error;
+    }
     // The build's CSS effects, precompiled at every launch by the Windows player (opt-in).
     const effects = options.precompileEffects ? await extractEffects(contentDir) : null;
     if (options.precompileEffects)
@@ -304,8 +348,43 @@ export async function bundleDesktop(options: BundleDesktopOptions): Promise<Desk
         return results;
     } finally {
         if (packDir) await rm(packDir, { recursive: true, force: true });
-        await addons.cleanup();
+        await cleanup();
     }
+}
+
+/** Warns about the MP4 files the player cannot play and converts them, when ffmpeg is there. */
+async function prepareMedia(
+    options: BundleDesktopOptions,
+    contentDir: string,
+    cacheDir: string,
+    log: (message: string) => void,
+): Promise<{ files: { rel: string; file: string }[]; warnings: string[] }> {
+    const media = await findUnplayableMedia(contentDir);
+    if (media.length === 0) return { files: [], warnings: [] };
+    const convert = options.convertMp4 ?? true;
+    let ffmpeg = convert ? await findFfmpeg(cacheDir) : undefined;
+    log(`warning: ${describeUnplayableMedia(media)}`);
+    if (convert && !ffmpeg) {
+        const install = options.installFfmpeg;
+        if (typeof install === "function" ? await install() : install) {
+            ffmpeg = await installFfmpeg(cacheDir, { log });
+        }
+    }
+    const outcome = ffmpeg
+        ? "They are converted to VP9 and Opus in the package, with the same names"
+        : convert
+          ? "They are packaged as they are and will not play: converting them needs ffmpeg (install it, or pass --install-ffmpeg)"
+          : "They are packaged as they are and will not play";
+    const warnings = [`${describeUnplayableMedia(media)}. ${outcome}. ${MP4_ADVICE}`];
+    log(`warning: ${outcome}. ${MP4_ADVICE}`);
+    if (!ffmpeg) return { files: [], warnings };
+    const files = await convertMedia(contentDir, media, {
+        ffmpeg,
+        cacheDir,
+        log,
+        onProgress: options.onConvert,
+    });
+    return { files, warnings };
 }
 
 /**
@@ -646,11 +725,18 @@ export async function installGame(
         const windowIcon = join(dirname(gameDir), PROJECT_ICON_FILE);
         await rm(windowIcon, { force: true });
         if (icon.windowPng) await cp(icon.windowPng, windowIcon);
+        const media = await findUnplayableMedia(contentDir);
+        const mediaWarnings = media.length
+            ? [
+                  `${describeUnplayableMedia(media)}. \`roves bundle\` converts them in the package, not here. ${MP4_ADVICE}`,
+              ]
+            : [];
+        for (const warning of mediaWarnings) log(warning);
         return {
             executable,
             gameDir,
             identity: addons.identity,
-            warnings: [...addons.warnings, ...icon.warnings],
+            warnings: [...addons.warnings, ...icon.warnings, ...mediaWarnings],
         };
     } finally {
         await rm(work, { recursive: true, force: true });

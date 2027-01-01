@@ -56,6 +56,8 @@ roves bundle -c dist --content-layout files            # loose files instead of 
 | `--steam-app-id <id>`       | Writes `steam_appid.txt` next to the executable (development). Requires `--steam`.                                                                                                               |
 | `--enable-mcp`              | MCP-enabled player. Not with `--steam`.                                                                                                                                                          |
 | `--precompile-effects`      | Writes `game/roves-effects.json` so the Windows player precompiles the game's CSS effects at every launch. Default off; see "Precompiled effects".                                               |
+| `--no-convert-mp4`          | Leave the MP4 files the player cannot play (H.264, HEVC, AAC) as they are. Default: they are converted to VP9 and Opus in the package, with the same names. See "MP4 files".                     |
+| `--install-ffmpeg`          | When that conversion needs ffmpeg and there is none, download it into the cache without asking.                                                                                                  |
 | `--no-splash`               | Ignore the custom startup screen of the game's `package.json`.                                                                                                                                   |
 | `--splash <file>`           | JS/TS module (`defineSplash` from `@drincs/roves-api/splash`) that controls the startup screen; bundled with its images into `game/roves-splash/`. Player v0.10.1+. See "Custom startup screen". |
 | `--no-mods`                 | Do not load third-party mods (default: the game's `package.json` `roves.mods`, else allowed). DLC still load. See "Mods and DLC".                                                                |
@@ -76,6 +78,46 @@ root on macOS) and the unzipped `<name>/` (`<name>.app`); several platforms give
 `bundle-dir`, `mcp-enabled` and `icon-source`, like roves-action's outputs (`--json` adds
 `topFolder`, `executable`, `asset`, `base`, `shellVersion`, `contentLayout`, `mods`, `dlc` and
 `warnings`).
+
+### MP4 files
+
+The desktop player has no decoders for the codecs of most MP4 files (H.264, HEVC, AAC: patent
+licences). `roves bundle` finds those `.mp4`, `.m4v` and `.m4a` files, warns, and converts them
+with ffmpeg to VP9 and Opus in the same container, so names and code stay the same. Only the
+package gets the converted files, never the build folder. Each one is converted once: the
+result is kept in the cache (`media/`) and reused until the source changes. MP4 files with AV1
+or VP9 and Opus are left alone; Android and iOS play the usual ones and are not touched.
+
+ffmpeg is the one on the `PATH` (with `libvpx-vp9` and `libopus`) or a download kept in the cache
+([ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), checked against its SHA-256). On
+a terminal the command asks before downloading it; `--install-ffmpeg` downloads without asking;
+otherwise (scripts, `--json`) the files are packaged as they are, with a warning. It is a tool
+for the developer's machine and is never shipped with the game.
+
+`roves check-media -c dist [--json]` lists those files and the ffmpeg found.
+
+The conversion is a fallback: it loses some quality and takes time. Convert the media when you
+build the game, for example with [AssetPack](https://pixijs.io/assetpack/):
+
+```ts
+import { ffmpeg } from "@assetpack/core/ffmpeg";
+
+// in the `pipes` of .assetpack.ts
+ffmpeg({
+    inputs: [".mp4"],
+    outputs: [
+        {
+            formats: [".webm"],
+            recompress: false,
+            options: {
+                videoCodec: "libvpx-vp9",
+                audioCodec: "libopus",
+                outputOptions: ["-crf 30", "-b:v 0", "-row-mt 1"],
+            },
+        },
+    ],
+}),
+```
 
 ### Mods and DLC
 

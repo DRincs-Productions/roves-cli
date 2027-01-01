@@ -89,7 +89,7 @@ export interface PackOptions {
     compressionLevel?: number;
     /** Largest asset archive in bytes (default 300 MB). */
     maxArchiveSize?: number;
-    /** More game files (the splash bundle): path in the game -> file on disk. */
+    /** More game files (the splash bundle, converted media), in place of the build's own ones. */
     extraFiles?: { rel: string; file: string }[];
 }
 
@@ -190,8 +190,9 @@ export async function planArchives(
 ): Promise<Planned[]> {
     const code: Planned = { name: CODE_ARCHIVE, files: [] };
     const groups = new Map<string, PlannedFile[]>();
+    const replaced = new Set(extraFiles.map(({ rel }) => rel));
     const sources = (await walkDirectory(contentDir))
-        .filter((rel) => !rel.endsWith("/"))
+        .filter((rel) => !rel.endsWith("/") && !replaced.has(rel))
         .map((rel) => ({ rel, path: join(contentDir, rel) }))
         .concat(extraFiles.map(({ rel, file }) => ({ rel, path: file })));
     for (const { rel, path } of sources) {

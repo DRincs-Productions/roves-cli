@@ -123,9 +123,11 @@ async function writePackage(
             added.push([`${gameDir}/${name}`, { file: join(dir, name), compress }]);
         }
     } else {
+        const replaced = new Set(options.extraFiles?.map(({ rel }) => rel));
         for (const rel of await walkDirectory(options.contentDir)) {
             if (rel.endsWith("/")) addedDirs.push(`${gameDir}/${rel.slice(0, -1)}`);
             else if (
+                !replaced.has(rel) &&
                 !(options.gameIdentity && rel === GAME_IDENTITY_FILE) &&
                 !(options.effects && rel === EFFECTS_FILE)
             ) {
