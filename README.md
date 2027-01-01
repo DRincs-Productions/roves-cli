@@ -56,6 +56,7 @@ roves bundle -c dist --content-layout files            # loose files instead of 
 | `--steam-app-id <id>`       | Writes `steam_appid.txt` next to the executable (development). Requires `--steam`.                                                                                                               |
 | `--enable-mcp`              | MCP-enabled player. Not with `--steam`.                                                                                                                                                          |
 | `--precompile-effects`      | Writes `game/roves-effects.json` so the Windows player precompiles the game's CSS effects at every launch. Default off; see "Precompiled effects".                                               |
+| `--no-splash`               | Ignore the custom startup screen of the game's `package.json`. |
 | `--splash <file>`           | JS/TS module (`defineSplash` from `@drincs/roves-api/splash`) that controls the startup screen; bundled with its images into `game/roves-splash/`. Player v0.10.1+. See "Custom startup screen". |
 | `--no-mods`                 | Do not load third-party mods (default: the game's `package.json` `roves.mods`, else allowed). DLC still load. See "Mods and DLC".                                                                |
 | `--dlc <path>`              | Ship an official DLC in `dlc/` next to `game/`: a DLC folder (packed and registered in the project's `roves-dlc.json`) or a registered `.rovesmod`. Repeatable.                                  |
@@ -129,6 +130,10 @@ player draws it before its game server starts. Refused: a module whose top-level
 DOM, an unknown mode, a build that already has a `roves-splash/` folder, a player older than
 v0.10.1, a project without `package.json`. The runtime contract and the context the module
 receives are documented in `@drincs/roves-api` (`splash` module) and the wiki.
+
+A project can declare it once in its `package.json`, next to `roves.mods`, so that every build
+has it, whatever tool calls the CLI: `"roves": { "splash": "./splash/splash.ts" }` (relative to
+that `package.json`). `--splash` replaces it and `--no-splash` ignores it.
 
 esbuild is a dependency of the npm package. The standalone executable cannot embed its native
 binary: on first use it downloads `@esbuild/<platform>-<arch>` of the same version from the npm
@@ -256,7 +261,8 @@ console.log(windows.archivePath, windows.iconSource);
 const shell = await ensureShellAsset(assetName("linux", true)); // cached roves_shell_linux_steam.zip
 ```
 
-Main exports: `bundleDesktop`, `buildAndroid`, `buildIos`, `ensureShellAsset`, `assetName`,
+Main exports: `bundleDesktop`, `installGame` (puts a build in an unzipped player, without writing
+a package), `buildAndroid`, `buildIos`, `ensureShellAsset`, `assetName`,
 `assetUrl`, `PINNED_SHELL_VERSION`, `MOBILE_ENGINE_VERSION`; lower level: `PlayerBase`,
 `assemble`, `resolveProjectIcon`, `setExeIcon`, `generateIco`, `generateIcns`, the mobile
 argument builders (`androidBundleArgs`, `machCommand`, ...), `runCli`/`createProgram`. Expected

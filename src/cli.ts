@@ -167,8 +167,9 @@ export function createProgram(overrides: Partial<CliDependencies> = {}): Command
         )
         .option(
             "--splash <file>",
-            "custom startup screen: a JS/TS module written with defineSplash of @drincs/roves-api/splash, bundled with the images it imports into game/roves-splash/",
+            "custom startup screen: a JS/TS module written with defineSplash of @drincs/roves-api/splash, bundled with the images it imports into game/roves-splash/ (default: roves.splash in the game's package.json)",
         )
+        .option("--no-splash", "ignore the custom startup screen of the game's package.json")
         .option(
             "--project-dir <dir>",
             "the game's project folder with its package.json (name and version that mods are checked against; default: the nearest one above the content dir)",

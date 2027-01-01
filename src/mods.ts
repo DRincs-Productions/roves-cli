@@ -8,7 +8,7 @@
  */
 import { type ChildProcess, spawn } from "node:child_process";
 import { watch } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import semver from "semver";
@@ -255,6 +255,21 @@ export async function readGameIdentity(
         shared: {},
         prepare: false,
     };
+}
+
+/**
+ * The custom startup screen the project declares (`roves.splash` in its `package.json`, relative
+ * to it), as an absolute path; `undefined` without one.
+ */
+export async function declaredSplash(projectDir: string): Promise<string | undefined> {
+    const path = join(projectDir, ADDON_MANIFEST);
+    const { roves } = (await readJson(path)) as { roves?: { splash?: unknown } };
+    const splash = roves?.splash;
+    if (splash === undefined || splash === null || splash === false) return undefined;
+    if (typeof splash !== "string" || !splash) {
+        throw new RovesError(`${path}: "roves.splash" must be the path of the splash module`);
+    }
+    return resolve(projectDir, splash);
 }
 
 /** The host API command `prepare()` of `@drincs/roves-api/startup` sends first. */
@@ -648,6 +663,13 @@ export async function findPackagedGame(bundleDir: string): Promise<PackagedGame>
     // `-n game` makes `game/` on Windows/Linux and `game.app` on macOS: accept either name.
     let dir = resolve(bundleDir);
     if (!(await exists(dir)) && (await exists(`${dir}.app`))) dir = `${dir}.app`;
+    // A release asset as it was unzipped keeps its one top-level folder.
+    const inside = (await readdir(dir, { withFileTypes: true }).catch(() => [])).filter(
+        (entry) => entry.name !== "__MACOSX",
+    );
+    if (inside.length === 1 && inside[0]?.isDirectory() && inside[0].name !== "Contents") {
+        dir = join(dir, inside[0].name);
+    }
     let executable: string;
     let gameDir: string;
     if (await exists(join(dir, "play.exe"))) {

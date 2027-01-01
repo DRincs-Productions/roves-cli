@@ -3,12 +3,12 @@
  * game in its `game/` folder, apply the project icon and zip the result, for any target from any
  * host. The same flow as roves-action's desktop path and Roves Packmaster's `bundle.rs`.
  */
-import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import semver from "semver";
 import { assemble } from "./assemble";
-import { PlayerBase, ROVES_FALLBACK_ICO } from "./base";
+import { PlayerBase, PROJECT_ICON_FILE, ROVES_FALLBACK_ICO } from "./base";
 import {
     assetName,
     type DesktopPlatform,
@@ -35,12 +35,15 @@ import { RovesError } from "./errors";
 import { resolveProjectIcon } from "./icon";
 import {
     addonFileName,
+    declaredSplash,
     detectPrepare,
     detectSharedLibraries,
+    findPackagedGame,
     findProjectDir,
     GAME_IDENTITY_FILE,
     type GameIdentity,
     MODS_MIN_SHELL,
+    type PackagedGame,
     packMod,
     readDlcRegistry,
     readGameIdentity,
@@ -129,9 +132,10 @@ export interface BundleDesktopOptions {
     /**
      * Custom startup screen: a module written with `defineSplash` of `@drincs/roves-api/splash`,
      * bundled with what it imports into `game/roves-splash/` (needs the game's `package.json`
-     * and the player {@link SPLASH_MIN_SHELL} or later).
+     * and the player {@link SPLASH_MIN_SHELL} or later). Default: the game's `package.json`
+     * `roves.splash`; `false` ignores it.
      */
-    splash?: string;
+    splash?: string | false;
 }
 
 export interface DesktopBundleResult {
@@ -326,7 +330,25 @@ async function prepareAddons(
     cleanup: () => Promise<void>;
 }> {
     const base = await prepareIdentity(options, contentDir, shellVersion, log);
-    if (!options.splash) return { ...base, extra: [], loose: [] };
+    const none = { ...base, extra: [], loose: [] };
+    let entry = options.splash;
+    if (entry === undefined && base.projectDir) {
+        try {
+            entry = await declaredSplash(base.projectDir);
+        } catch (error) {
+            await base.cleanup();
+            throw error;
+        }
+        // The project asks for it, not this command: an older player just cannot show it.
+        if (entry && !options.shellZip && !shellRunsSplash(shellVersion)) {
+            none.warnings = [
+                ...base.warnings,
+                `the custom startup screen (package.json "roves.splash") needs the player ${SPLASH_MIN_SHELL} or later: left out`,
+            ];
+            return none;
+        }
+    }
+    if (!entry) return none;
     if (!base.identity) {
         await base.cleanup();
         throw new RovesError(
@@ -341,9 +363,9 @@ async function prepareAddons(
     }
     try {
         await checkSplashFree(contentDir);
-        const splash = await buildSplash(options.splash, { cacheDir: options.cacheDir, log });
+        const splash = await buildSplash(entry, { cacheDir: options.cacheDir, log });
         base.identity.splash = splash.manifest;
-        log(`splash: ${options.splash} ${splash.summary}`);
+        log(`splash: ${entry} ${splash.summary}`);
         return {
             ...base,
             extra: splash.files,
@@ -372,6 +394,8 @@ async function prepareIdentity(
     log: (message: string) => void,
 ): Promise<{
     identity?: GameIdentity;
+    /** The game's project folder, when it has one. */
+    projectDir?: string;
     dlc: { name: string; file: string }[];
     warnings: string[];
     cleanup: () => Promise<void>;
@@ -404,7 +428,7 @@ async function prepareIdentity(
         `mods: ${GAME_IDENTITY_FILE} ${identity.name}@${identity.version} mods=${identity.mods} official-dlc=${Object.keys(identity.dlc).length} shared=[${sharedNames.join(" ")}] prepare=${identity.prepare}`,
     );
     const warnings = detected.warnings;
-    if (dlcPaths.length === 0) return { identity, dlc: [], warnings, cleanup: none };
+    if (dlcPaths.length === 0) return { identity, projectDir, dlc: [], warnings, cleanup: none };
     if (!options.shellZip && !shellLoadsMods(shellVersion)) {
         throw new RovesError(
             `--dlc needs the player ${MODS_MIN_SHELL} or later (--shell-version ${shellVersion})`,
@@ -432,7 +456,7 @@ async function prepareIdentity(
             dlc.push({ name, file });
             log(`dlc: ${manifest.id}@${manifest.version} is an official DLC of this game`);
         }
-        return { identity, dlc, warnings, cleanup };
+        return { identity, projectDir, dlc, warnings, cleanup };
     } catch (error) {
         await cleanup();
         throw error;
@@ -571,5 +595,67 @@ async function bundleOne(
         base?.close();
         await rm(work, { recursive: true, force: true });
         await shell.cleanup();
+    }
+}
+
+export interface InstallGameOptions
+    extends Pick<
+        BundleDesktopOptions,
+        "contentDir" | "projectDir" | "splash" | "mods" | "cacheDir" | "iconPng" | "log"
+    > {
+    /** An unzipped player or package (`<name>` or `<name>.app`); its game is replaced. */
+    playerDir: string;
+    /** The player's version (an exact tag: what it supports depends on it). */
+    shellVersion: string;
+}
+
+/**
+ * Puts the build, as loose files, in an unzipped player: what {@link bundleDesktop} does to
+ * `game/` (identity, custom startup screen, window icon) without writing a package. For tools
+ * that run the game while it is being developed, such as the VS Code extension.
+ */
+export async function installGame(
+    options: InstallGameOptions,
+): Promise<PackagedGame & { warnings: string[] }> {
+    const contentDir = resolve(options.contentDir);
+    if (!(await stat(join(contentDir, "index.html")).catch(() => null))?.isFile()) {
+        throw new RovesError(`content dir ${options.contentDir} has no index.html at its root`);
+    }
+    const log = options.log ?? (() => {});
+    const { executable, gameDir } = await findPackagedGame(options.playerDir);
+    const addons = await prepareAddons(options, contentDir, options.shellVersion, log);
+    const work = await mkdtemp(join(tmpdir(), "roves-install-"));
+    try {
+        await rm(gameDir, { recursive: true, force: true });
+        await cp(contentDir, gameDir, { recursive: true });
+        for (const { rel, file } of [...addons.extra, ...addons.loose]) {
+            await mkdir(dirname(join(gameDir, rel)), { recursive: true });
+            await cp(file, join(gameDir, rel));
+        }
+        if (addons.identity) {
+            await writeFile(
+                join(gameDir, GAME_IDENTITY_FILE),
+                `${JSON.stringify(addons.identity, null, 2)}\n`,
+            );
+        }
+        const icon = await resolveProjectIcon({
+            // Only the window icon: the executable and the app bundle stay the player's.
+            platform: "linux",
+            contentDir,
+            iconPng: options.iconPng && resolve(options.iconPng),
+            workDir: work,
+        });
+        const windowIcon = join(dirname(gameDir), PROJECT_ICON_FILE);
+        await rm(windowIcon, { force: true });
+        if (icon.windowPng) await cp(icon.windowPng, windowIcon);
+        return {
+            executable,
+            gameDir,
+            identity: addons.identity,
+            warnings: [...addons.warnings, ...icon.warnings],
+        };
+    } finally {
+        await rm(work, { recursive: true, force: true });
+        await addons.cleanup();
     }
 }

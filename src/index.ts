@@ -47,6 +47,8 @@ export {
     DEFAULT_NAME,
     type DesktopBundleResult,
     type DesktopStage,
+    type InstallGameOptions,
+    installGame,
     SPLASH_MIN_SHELL,
     shellRunsSplash,
     validateDesktopOptions,

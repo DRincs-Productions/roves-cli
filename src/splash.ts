@@ -9,7 +9,7 @@
  *
  * Library choice: esbuild (MIT, maintained, already the bundler under tsup) handles TS, npm
  * imports and asset files, so this file only wires it. In the standalone executable (SEA,
- * Roves Packmaster's sidecar) esbuild's native binary cannot be inlined: the same esbuild
+ * Roves Packmaster's sidecar) and in the VS Code extension esbuild's native binary cannot be inlined: the same esbuild
  * version's platform binary is downloaded once from the npm registry, checked against the
  * registry's SHA-512 integrity, cached, and given to esbuild through `ESBUILD_BINARY_PATH`.
  */
@@ -143,16 +143,8 @@ export function parseSplashConfig(
     return { native: out, hold: def.holdNative === true };
 }
 
-/** Whether this process is the standalone executable (no esbuild binary on disk). */
-function isSea(): boolean {
-    // `process.getBuiltinModule` (Node >= 20.16) keeps the `node:` prefix, which tsup strips
-    // from `import()`/`require()`; `node:sea` exists only with that prefix.
-    const sea = process.getBuiltinModule?.("node:sea") as { isSea?: () => boolean } | undefined;
-    return sea?.isSea?.() === true;
-}
-
 /**
- * Inside the SEA, points esbuild at its platform binary (`<cache>/esbuild/<version>/`),
+ * In a program that inlines esbuild's JS API, points esbuild at its platform binary (`<cache>/esbuild/<version>/`),
  * downloading it from the npm registry once. Must run before esbuild is first loaded: its
  * module reads `ESBUILD_BINARY_PATH` when it is evaluated.
  */
@@ -218,11 +210,14 @@ export function tarEntry(tar: Buffer, name: string): Buffer | undefined {
 
 type Esbuild = typeof import("esbuild");
 
-/** esbuild's version, defined by `tsup.sea.config.ts` in the standalone executable only. */
+/**
+ * esbuild's version, defined only by the bundlers that inline this package: `tsup.sea.config.ts`
+ * (standalone executable) and the VS Code extension.
+ */
 declare const __ROVES_ESBUILD_VERSION__: string | undefined;
 
 async function loadEsbuild(cacheDir: string): Promise<Esbuild> {
-    if (typeof __ROVES_ESBUILD_VERSION__ === "string" && isSea()) {
+    if (typeof __ROVES_ESBUILD_VERSION__ === "string") {
         // The version of the inlined JS API; the binary must match it exactly.
         await ensureEsbuildBinary(__ROVES_ESBUILD_VERSION__, cacheDir);
     }
